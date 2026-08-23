@@ -4,7 +4,7 @@
 >
 > Legend: ⬜ chưa làm · 🔨 đang làm · ✅ xong · ⏸ tạm dừng
 >
-> **Tiến độ tổng:** GĐ0–GĐ3 ✅ → GĐ4 tiếp theo
+> **Tiến độ tổng:** GĐ0–GĐ4 ✅ → GĐ5 tiếp theo
 
 ## 1. Mục tiêu
 
@@ -136,12 +136,12 @@ Ghi chú kỹ thuật GĐ3 (chi tiết đầy đủ trong `planGD3.md`):
 - Label/text JSXGraph mặc định render overlay HTML NGOÀI `<svg>` → đổi mặc định `display:'internal'`; strip foreignObject khi serialize để raster PNG không bị tainted canvas.
 - Bug thật cuối GĐ3: JSXGraph KHÔNG có elType `ray` — tia tạo bằng `line` với `straightFirst:false, straightLast:true` (record giữ elType `ray`, jxgType `line`), phát hiện qua e2e-undo-matrix.
 
-### GĐ4 — TikZ exporter v2 🔨
+### GĐ4 — TikZ exporter v2 ✅
 - Plan chi tiết: **`planGD4.md`** (exporter hàm thuần records+resolver · preview chỉ coordinate-mode do TikZJax không bundle tkz-euclide · panel phải)
 - `mappings.ts` 2 chế độ macro/coordinate; options panel; golden-file tests (~15 hình mẫu × 2 mode)
 - Tích hợp TikZJax preview (lazy-load CDN, cache, error state)
-- **Tiến độ:** B0 ✅ · B1 ✅ · B2 ✅ · B3 ✅ · B4 (preview TikZJax — SVG thật qua CDN) ✅ → B5 nghiệm thu tổng
-- **Nghiệm thu:** mã macro Overleaf/pdflatex compile sạch lần đầu; preview coordinate-mode đúng hình.
+- **Tiến độ:** B0–B5 ✅ toàn bộ
+- **Nghiệm thu:** đạt — 15/15 golden macro pdflatex compile sạch (MiKTeX 26.2 / tkz-euclide 5.13c); preview TikZJax SVG thật qua CDN; tsc/eslint/vitest 94/build sạch; 5/5 e2e pass.
 
 ### GĐ5 — Polish/QA ⬜
 - Touch, responsive, performance (>100 obj), bug-bash checklist, README
@@ -175,3 +175,9 @@ Ghi chú kỹ thuật GĐ3 (chi tiết đầy đủ trong `planGD3.md`):
 | 2026-08-23 | **GĐ3-B5 xong**: `io/image-export.ts` (SVG serialize + PNG raster ×2 nền trắng), nút Export SVG/PNG header; chuyển label/text sang `display:'internal'` để chữ nằm trong SVG; e2e: download SVG/PNG, kiểm label trong `<text>`, signature PNG | 2 phát hiện: label/text JSXGraph mặc định là overlay HTML (export svg mất chữ) → đổi mặc định render; foreignObject trong svg làm tainted canvas → strip khi serialize. vitest 40/40; cả 3 e2e pass. Còn B6 nghiệm thu tổng |
 | 2026-08-23 | **GĐ3-B6 xong — GĐ3 hoàn tất**: `scripts/e2e-undo-matrix.mjs` (hình mẫu 31 đối tượng phủ 19/19 elType; undo từng bước −1 đều mỗi bước → rỗng + pool tên reset; redo deep-equal records; duplicate/kéo glider undo đúng); regression smoke+construct+history pass | Fix bug thật: JSXGraph không có elType `ray` → tạo `line` `straightFirst:false`. tsc/eslint/vitest 40/build sạch; cả 4 e2e pass. Bước tiếp: GĐ4 TikZ exporter v2 |
 | 2026-08-23 | Chốt plan chi tiết GĐ4 (`planGD4.md`) | Phát hiện then chốt: TikZJax không bundle tkz-euclide → preview chỉ coordinate-mode; macro chỉ copy/download. MiKTeX local có sẵn cho spike B0 |
+| 2026-08-23 | **GĐ4-B0 xong**: spike compile chốt bảng mappings — InterLL GetPoint (điểm duy nhất), InterLC First/Second theo index, tangent at/from, circum = First tâm/Second đỉnh#1, arc = helper tâm + towards-form; TikZJax CDN 1.5.2 biên dịch pure-TikZ OK qua Playwright | Đọc trực tiếp source tkz-euclide 5.13c cài local thay vì đoán; bỏ 3 macro đoán sai getter ở spike v1 |
+| 2026-08-23 | **GĐ4-B1 xong**: exporter macro-mode HÀM THUẦN (records+resolver) đủ 19 elType — helper pool tránh trùng tên, altitude-foot→projection, tiếp tuyến index chọn nhánh, cung chọn thứ tự đi qua điểm giữa, nhãn heuristic 8 hướng, scale nhân thẳng tọa độ | Tách module nhỏ: context/macro-repr/macro/format; text lấy params.x/y (resolver chỉ cho điểm); polygon/angle chỉ fill khi style ghi rõ. vitest 62 |
+| 2026-08-23 | **GĐ4-B2 xong**: coordinate-mode pure TikZ + golden-file 15 hình × 2 mode (30 .tex byte-stable, builder fixture tự tính tọa độ dẫn xuất) | **pdflatex compile sạch cả 15 macro ngay lần đầu**; tiếp điểm ngoài tự giải hình học (không phụ thuộc helper); arc CCW chứa điểm giữa. vitest 94 |
+| 2026-08-23 | **GĐ4-B3 xong**: panel TikZ bên phải — mode/options tự cập nhật (debounce), Copy/Tải .tex, resolver live, `__geoDraw.exportTikZ` | Panel nghe cả input lẫn change (Playwright fill chỉ phát input). e2e-tikz pass + regression 4 e2e cũ pass |
+| 2026-08-23 | **GĐ4-B4 xong**: preview TikZJax lazy CDN 1.5.2 — render `<script type=text/tikz>`, cache theo nguồn, nút Biên dịch luôn dùng output coordinate kèm note giải thích | e2e bấm Biên dịch nhận SVG THẬT qua mạng; offline rơi nhánh lỗi thân thiện. Bước tiếp: B5 nghiệm thu tổng |
+| 2026-08-23 | **GĐ4-B5 xong — GĐ4 hoàn tất**: regression 5/5 e2e · tsc/eslint/vitest 94/build sạch · pdflatex 15/15 golden macro | Nghiệm thu PLAN.md đạt cả hai tiêu chí (compile sạch lần đầu + preview đúng hình). Bước tiếp: GĐ5 Polish/QA |

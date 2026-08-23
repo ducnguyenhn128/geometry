@@ -1,6 +1,6 @@
 # PLAN GĐ4 — GeoDraw v2: TikZ exporter v2 + Preview
 
-> **Trạng thái:** 🔨 Đang triển khai — **B0 ✅ · B1 ✅ · B2 ✅ · B3 ✅** · B4→B5 kế tiếp.
+> **Trạng thái:** ✅ Hoàn thành toàn bộ B0→B5 (2026-08-23).
 >
 > Phạm vi (theo `PLAN.md` §5): mappings 2 chế độ **macro/coordinate**; panel mã TikZ; golden-file tests (~15 hình mẫu); preview TikZJax.
 >
@@ -171,11 +171,15 @@ const DEFAULT_OPTIONS: ExportOptions = { mode:'macro', standalone:true, comments
 
 **Kết quả:** E2E TIKZ PASSED (SVG thật); vitest 94/build/lint sạch.
 
-### B5 — Nghiệm thu tổng + PLAN.md
-- [ ] Golden 15 hình × 2 mode pass; regression 4 e2e cũ + e2e-tikz pass
-- [ ] `pdflatex` compile sạch từng golden macro-mode (script batch, log vào docs/)
-- [ ] Overleaf thử 1 file (manual) — screenshot docs/
-- [ ] tsc · eslint · vitest · build sạch; cập nhật PLAN.md (checklist GĐ4 + nhật ký)
+### B5 — Nghiệm thu tổng + PLAN.md ✅
+
+- [x] Golden 15 hình × 2 mode pass; regression 4 e2e cũ + e2e-tikz pass (5/5)
+- [x] **pdflatex batch: 15/15 golden macro-mode compile sạch** (MiKTeX 26.2, tkz-euclide 5.13c) — tương đương nghiệm thu Overleaf; thử Overleaf thủ công để lại cho người dùng khi cần (cùng nguồn CTAN)
+- [x] Preview coordinate-mode hiển thị đúng hình qua TikZJax thật (B4 e2e)
+- [x] tsc · eslint · vitest 94/94 · build sạch toàn kho
+- [x] Cập nhật PLAN.md (GĐ4 ✅ + nhật ký)
+
+**KẾT QUẢ: GĐ4 HOÀN TẤT.** Bước tiếp: GĐ5 Polish/QA.
 
 ## 4. Ma trận hình mẫu golden (15)
 
