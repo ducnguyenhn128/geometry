@@ -25,6 +25,7 @@ import {
   projectFileName,
   serializeProject,
 } from './io/project-io';
+import { downloadPngImage, downloadSvgImage } from './io/image-export';
 
 const $id = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -247,6 +248,27 @@ openInput.addEventListener('change', () => {
 
 $id<HTMLButtonElement>('saveBtn').addEventListener('click', saveProject);
 $id<HTMLButtonElement>('openBtn').addEventListener('click', openProjectDialog);
+
+// --- GĐ3-B5: export ảnh ---
+const exportSvgHandler = (): void => {
+  try {
+    downloadSvgImage();
+    host.setStatus('Đã xuất SVG');
+  } catch (e) {
+    host.setStatus(`Lỗi xuất SVG: ${e instanceof Error ? e.message : String(e)}`);
+  }
+};
+
+const exportPngHandler = (): void => {
+  downloadPngImage()
+    .then(() => host.setStatus('Đã xuất PNG (nền trắng, ×2)'))
+    .catch((e: unknown) =>
+      host.setStatus(`Lỗi xuất PNG: ${e instanceof Error ? e.message : String(e)}`),
+    );
+};
+
+$id<HTMLButtonElement>('exportSvgBtn').addEventListener('click', exportSvgHandler);
+$id<HTMLButtonElement>('exportPngBtn').addEventListener('click', exportPngHandler);
 
 // --- GĐ3-B4: hành động chung cho shortcuts + context menu ---
 const deleteSelectedObjects = (): void => {

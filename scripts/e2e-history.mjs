@@ -332,6 +332,46 @@ const run = async () => {
   ok(cnt === 4, `Undo Xóa-tất-cả phải khôi phục 4, nhận ${cnt}`);
   console.log('Context menu Xóa-tất-cả = 1 đơn vị undo OK');
 
+  // --- 11. Export SVG/PNG ---
+  const [dlSvg] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#exportSvgBtn').click(),
+  ]);
+  ok(
+    /^hinh-hoc-\d{8}-\d{6}\.svg$/.test(dlSvg.suggestedFilename()),
+    `Tên file SVG lạ: ${dlSvg.suggestedFilename()}`,
+  );
+  const svgText = fs.readFileSync(await dlSvg.path(), 'utf8');
+  ok(svgText.includes('<svg'), 'SVG xuất ra không hợp lệ');
+  const pointNames = await page.evaluate(() =>
+    window.__geoDraw.factory
+      .getAllManaged()
+      .filter((m) => m.record.elType === 'point')
+      .map((m) => m.element.name),
+  );
+  for (const nm of pointNames) {
+    ok(svgText.includes(`>${nm}</text>`), `SVG thiếu label điểm ${nm}`);
+  }
+  console.log(
+    `Export SVG: tên file đúng mẫu, chứa đủ ${pointNames.length} label điểm (${pointNames.join(',')})`,
+  );
+
+  const [dlPng] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#exportPngBtn').click(),
+  ]);
+  ok(
+    /^hinh-hoc-\d{8}-\d{6}\.png$/.test(dlPng.suggestedFilename()),
+    `Tên file PNG lạ: ${dlPng.suggestedFilename()}`,
+  );
+  const pngBuf = fs.readFileSync(await dlPng.path());
+  ok(
+    pngBuf[0] === 0x89 && pngBuf[1] === 0x50 && pngBuf[2] === 0x4e && pngBuf[3] === 0x47,
+    'PNG sai signature',
+  );
+  ok(pngBuf.length > 1024, `PNG quá nhỏ (${pngBuf.length} bytes)`);
+  console.log(`Export PNG: ${pngBuf.length} bytes, signature đúng`);
+
   await page.screenshot({ path: 'docs/e2e-history.png' });
   await browser.close();
 

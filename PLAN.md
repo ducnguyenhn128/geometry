@@ -127,7 +127,7 @@ Ghi chú kỹ thuật GĐ2:
 ### GĐ3 — Undo/Redo + IO 🔨
 - Plan chi tiết: **`planGD3.md`** (replay-rebuild · save chỉ trạng thái · nút ở header)
 - Command/construction-log; Ctrl+Z/Y đầy đủ; save/load `.json`; context menu hoàn chỉnh; export PNG/SVG từ SVG DOM
-- **Tiến độ:** B1 ✅ · B2 ✅ · B3 (Save/Load) ✅ · B4 (Context menu + Ctrl+A) ✅ → B5 export PNG/SVG
+- **Tiến độ:** B1 ✅ · B2 ✅ · B3 ✅ · B4 ✅ · B5 (Export PNG/SVG) ✅ → B6 nghiệm thu tổng + polish
 - **Nghiệm thu:** undo/redo mọi loại thao tác không lỗi; save→load tái tạo 100%.
 
 ### GĐ4 — TikZ exporter v2 ⬜
@@ -164,3 +164,4 @@ Ghi chú kỹ thuật GĐ2:
 | 2026-08-23 | **GĐ3-B2 xong**: drag-tracking (kéo điểm = 1 op move), Ctrl+Z/Y/Shift+Z + nút header enable/disable + status mô tả op, batch undo cho xóa cascade (`{type:'batch'}`), rename/style ghi op, e2e-history.mjs | Vá bug thật: shared mutable record giữa managed ↔ history op làm hỏng snapshot replay (fix: clone sâu khi push + instantiate làm việc trên bản sao); instantiate chưa áp lại params.style. vitest 33/33; smoke/construct/history e2e pass. Bước tiếp: B3 save/load json |
 | 2026-08-23 | **GĐ3-B3 xong**: `io/project-io.ts` (serialize/parse-validate/tải file), `factory.restoreRecords`, nút Save/Open header + Ctrl+S/O, `__geoDraw.projectToJson/loadFromText`; e2e mở rộng: download event, filechooser thật + dialog confirm, deep-equal records, tệp hỏng an toàn | Lưu ý: parse tái dựng record theo trật tự key chuẩn để round-trip byte-stable. vitest 39/39; history/smoke/construct e2e pass. Bước tiếp: B4 context menu |
 | 2026-08-23 | **GĐ3-B4 xong**: `ContextMenuUI` (clamp viewport, đóng Esc/click-ngoài), menu phần tử (Đổi tên/Nhân bản/Ẩn-Hiện/Xóa) + canvas (Chọn tất cả Ctrl+A/Fit/Xóa tất cả), hành động dùng chung shortcuts↔menu, e2e đủ kịch bản | Vá 2 bug: `.context-menu{display:flex}` đè `[hidden]`; batch lồng — chuyển sang đếm độ sâu, chỉ bracket ngoài cùng commit. Sửa thiết kế: sau load gieo baseline create-ops để undo đầu về đúng trạng thái đã mở. vitest 40/40; cả 3 e2e pass. Bước tiếp: B5 export PNG/SVG |
+| 2026-08-23 | **GĐ3-B5 xong**: `io/image-export.ts` (SVG serialize + PNG raster ×2 nền trắng), nút Export SVG/PNG header; chuyển label/text sang `display:'internal'` để chữ nằm trong SVG; e2e: download SVG/PNG, kiểm label trong `<text>`, signature PNG | 2 phát hiện: label/text JSXGraph mặc định là overlay HTML (export svg mất chữ) → đổi mặc định render; foreignObject trong svg làm tainted canvas → strip khi serialize. vitest 40/40; cả 3 e2e pass. Còn B6 nghiệm thu tổng |

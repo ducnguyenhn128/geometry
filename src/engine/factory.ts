@@ -33,6 +33,7 @@ const MEASUREMENT_ATTRS = {
   anchorY: 'middle',
   fixed: true,
   highlight: false,
+  display: 'internal',
 } as const;
 
 const tickMarkGeometry = (
@@ -87,7 +88,7 @@ const POINT_ATTRS = {
   fillColor: THEME.primary,
   highlightStrokeColor: THEME.selection,
   highlightFillColor: THEME.selection,
-  label: { fontSize: 13, offset: [8, 8] },
+  label: { fontSize: 13, offset: [8, 8], display: 'internal' },
 };
 
 const CURVE_ATTRS = {
@@ -391,6 +392,7 @@ export class GeometryFactory {
         anchorY: 'middle',
         highlightStrokeColor: THEME.selection,
         fixed: !this.interactive,
+        display: 'internal',
       }),
     );
     return this.manage(el, 'text', 'text', [], { x, y, content }, opts?.reuse) as JXG.Text;

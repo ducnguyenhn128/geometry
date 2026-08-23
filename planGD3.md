@@ -148,14 +148,18 @@ undo()/redo()
 
 ### B5 — Export PNG/SVG ⬜
 
-### B5 — Export PNG/SVG
-**File:** `src/io/image-export.ts` (mới), sửa `index.html`, `main.ts`.
+### B5 — Export PNG/SVG ✅
+**File:** `src/io/image-export.ts` (mới), sửa `io/project-io.ts`, `engine/board.ts`, `engine/factory.ts`, `main.ts`, `index.html`.
 
-- [ ] SVG: serialize node `<svg>` bên trong `#jxgbox` (bảo đảm `xmlns`) → download `.svg`
-- [ ] PNG: blob SVG → `Image` → canvas scale 2×, nền trắng → `toBlob` → download
-- [ ] Header: nút Export SVG / Export PNG (nhóm cạnh Save/Open)
+- [x] `serializeSvg()` — clone root `<svg>` của `#jxgbox`, bảo đảm xmlns + width/height, **loại foreignObject** (artifact JSXGraph khiến canvas tainted khi raster)
+- [x] SVG: tải `hinh-hoc-<stamp>.svg` (`image/svg+xml`); PNG: blob SVG → `Image` → canvas ×2 nền trắng → toBlob → tải `.png`
+- [x] Header: nút Export SVG (`fa-file-code`) / Export PNG (`fa-file-image`) cạnh Save/Open; status báo lỗi thân thiện
+- [x] **Quyết định quan trọng**: label/text JSXGraph mặc định render overlay HTML (NGOÀI svg) → chuyển mặc định sang `display:'internal'` (board-level + POINT_ATTRS.label + text/measurement attrs) → *what you see is what you export*, chữ nằm trong `<text>` thật
+- [x] e2e section 11: download event đúng mẫu tên file; SVG chứa đủ label điểm (đọc động theo trạng thái); PNG signature + size hợp lệ
 
-**Xong khi:** file tải về mở đúng hình, text hiển thị đúng (JSXGraph render `<text>` thường, an toàn).
+**Kết quả:** tsc/eslint/vitest (40/40)/build sạch; e2e history+smoke+construct pass.
+
+### B6 — Test & nghiệm thu tổng ⬜
 
 ### B6 — Test & nghiệm thu
 

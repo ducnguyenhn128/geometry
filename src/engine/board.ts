@@ -31,7 +31,12 @@ export class GeoBoard {
       pan: { enabled: true },
       zoom: { wheel: true, pinchHorizontal: true, pinchVertical: true },
       registerEvents: true,
-    });
+      // Text/label render trong SVG (<text>) chứ không phải overlay HTML —
+      // để export PNG/SVG giữ nguyên chữ (what you see is what you export).
+      // d.ts của JSXGraph khai thiếu 2 key này → cast (quy ước cast cô lập ở đây).
+      label: { display: 'internal' },
+      text: { display: 'internal' },
+    } as never);
     this.applyGridTheme();
   }
 

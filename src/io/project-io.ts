@@ -80,18 +80,17 @@ export const parseProjectFile = (text: string): ProjectFile => {
   return { app: PROJECT_APP, version: PROJECT_VERSION, savedAt: String(obj.savedAt ?? ''), records };
 };
 
-/** hinh-hoc-YYYYMMDD-HHmmss.json */
-export const projectFileName = (d = new Date()): string => {
+/** YYYYMMDD-HHmmss */
+export const fileStamp = (d = new Date()): string => {
   const p = (n: number): string => String(n).padStart(2, '0');
-  return `hinh-hoc-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.json`;
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 };
 
-export const downloadTextFile = (
-  filename: string,
-  content: string,
-  mime = 'application/json',
-): void => {
-  const blob = new Blob([content], { type: mime });
+/** hinh-hoc-YYYYMMDD-HHmmss.json */
+export const projectFileName = (d = new Date()): string =>
+  `hinh-hoc-${fileStamp(d)}.json`;
+
+export const downloadBlob = (blob: Blob, filename: string): void => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -100,4 +99,12 @@ export const downloadTextFile = (
   a.click();
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+export const downloadTextFile = (
+  filename: string,
+  content: string,
+  mime = 'application/json',
+): void => {
+  downloadBlob(new Blob([content], { type: mime }), filename);
 };
