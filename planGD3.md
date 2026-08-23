@@ -1,6 +1,6 @@
 # PLAN GĐ3 — GeoDraw v2: Undo/Redo + IO
 
-> **Trạng thái:** ⬜ Chưa bắt đầu — plan chi tiết, duyệt xong sẽ triển khai theo thứ tự B1→B6.
+> **Trạng thái:** ✅ Hoàn thành toàn bộ B1→B6 (2026-08-23).
 >
 > Phạm vi (theo `PLAN.md` §5): command/construction-log; **Ctrl+Z/Y đầy đủ**; save/load `.json`; context menu hoàn chỉnh; export PNG/SVG từ SVG DOM.
 >
@@ -96,16 +96,6 @@ undo()/redo()
 
 **Kết quả:** tsc/eslint/vitest (30/30)/build sạch; e2e smoke + construct regression pass trên bản mới.
 
-### B2 — Log đủ + wiring Ctrl+Z/Y
-**File:** `tools/pointer-tool.ts`, `ui/shortcuts.ts`, `main.ts`.
-
-- [ ] Drag tracking: pointerdown (khi pointer tool, hit point/glider/text draggable) → snapshot vị trí; pointerup → diff → push `move` (coalesce). Glider: spike nhỏ xác nhận apply `{x,y}` qua `setPositionDirectly`/`moveTo` giữ constraint trên đối tượng mang
-- [ ] `shortcuts.ts`: nhánh **trước dòng 45** — Ctrl+Z → undo, Ctrl+Shift+Z / Ctrl+Y → redo, preventDefault
-- [ ] `main.ts`: khởi tạo HistoryManager; subscribe → enable/disable `#undoBtn/#redoBtn`; undo/redo chạy rebuild pipeline (§2.3) + status message "Hoàn tác: …" / "Làm lại: …"
-- [ ] `__geoDraw.history` expose cho e2e/debug console
-
-**Xong khi:** kéo điểm → Ctrl+Z về đúng vị trí cũ; tạo/xóa/rename/style đều undo/redo được qua phím lẫn nút header.
-
 ### B2 — Log đủ + wiring Ctrl+Z/Y ✅
 **File:** `tools/drag-tracking.ts` (mới), sửa `tools/pointer-tool.ts`(không cần), `ui/shortcuts.ts`, `main.ts`.
 
@@ -146,8 +136,6 @@ undo()/redo()
 
 **Kết quả:** tsc/eslint/vitest (40/40)/build sạch; e2e history+smoke+construct pass.
 
-### B5 — Export PNG/SVG ⬜
-
 ### B5 — Export PNG/SVG ✅
 **File:** `src/io/image-export.ts` (mới), sửa `io/project-io.ts`, `engine/board.ts`, `engine/factory.ts`, `main.ts`, `index.html`.
 
@@ -159,24 +147,19 @@ undo()/redo()
 
 **Kết quả:** tsc/eslint/vitest (40/40)/build sạch; e2e history+smoke+construct pass.
 
-### B6 — Test & nghiệm thu tổng ⬜
+### B6 — Test & nghiệm thu tổng ✅
+**File:** `scripts/e2e-undo-matrix.mjs` (mới), sửa `engine/factory.ts` (fix ray).
 
-### B6 — Test & nghiệm thu
+- [x] `e2e-undo-matrix.mjs`: dựng hình "full matrix" qua API phủ đủ **19/19 elType** — 31 đối tượng, kể cả tiếp tuyến 2 nhánh (điểm ngoài) + 1 nhánh (điểm trên vòng)
+- [x] Undo TỪNG bước Ctrl+Z: mỗi bước đúng −1 đối tượng → hết về rỗng; pool tên reset (điểm mới ra tên A)
+- [x] Redo TOÀN BỘ đủ số bước → records canonical deep-equal snapshot ban đầu
+- [x] Duplicate Ctrl+D (+1 đối tượng) → undo về đúng; kéo glider → undo khớp vị trí trước gesture
+- [x] Regression: `e2e-smoke.mjs` + `e2e-construct.mjs` + `e2e-history.mjs` vẫn pass
+- [x] `tsc --noEmit` · `eslint .` · `vitest run` (40/40) · `vite build` sạch
+- [x] Cập nhật `PLAN.md`: tick checklist GĐ3 + ghi chú kỹ thuật mới + nhật ký tiến độ
+- Bug thật sửa kèm theo: **JSXGraph không có elType `ray`** → `createRay` tạo `line` với `straightFirst:false, straightLast:true` (record giữ elType `ray`, jxgType `line`) — replay/save/load vẫn trung dung
 
-- [ ] `scripts/e2e-history.mjs` (Playwright, cùng pattern smoke/construct):
-  1. Dựng tam giác ABC + đường cao + trung trực + đo độ dài/góc + tick + text (tận dụng kịch bản construct)
-  2. Undo từng bước → assert count/elType sau mỗi bước; undo hết → board rỗng, pool tên reset (điểm mới ra tên A)
-  3. Redo hết → deep-equal records trước/sau (uid, elType, jxgType, parentIds, params.style, name)
-  4. Kéo A → undo → scrCoords khớp vị trí cũ; redo → khớp vị trí mới
-  5. Rename P→Q → undo/redo tên đúng
-  6. Đổi màu/ẩn → undo phục hồi style
-  7. Xóa A cascade → undo khôi phục đủ cây phụ thuộc
-  8. Save (API exposed lấy JSON) → loadFromJSON → deep-equal records
-  9. Right-click điểm → Xóa qua menu; right-click canvas → Chọn tất cả
-  10. Click Export SVG/PNG → Playwright bắt download event, kiểm tra tên file + content chứa `<svg`
-- [ ] Regression: `e2e-smoke.mjs` + `e2e-construct.mjs` vẫn pass
-- [ ] `tsc --noEmit` · `eslint .` · `vitest run` · `vite build` sạch
-- [ ] Cập nhật `PLAN.md`: tick checklist GĐ3 + ghi chú kỹ thuật mới + nhật ký tiến độ
+**Kết quả:** cả 4 e2e pass — GĐ3 HOÀN TẤT. Bước tiếp: GĐ4 TikZ exporter v2.
 
 ## 4. Ma trận undo phải cover (đối chiếu nghiệm thu)
 

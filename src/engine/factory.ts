@@ -271,12 +271,19 @@ export class GeometryFactory {
   }
 
   createRay(p1: JXG.Point, p2: JXG.Point, opts?: CreateOpts): JXG.Line {
+    // JSXGraph KHÔNG có element type 'ray' — tia = line thẳng 1 đầu
     const el = this.createEl<JXG.Line>(
-      'ray',
+      'line',
       [p1, p2],
-      this.attrs(opts, { ...CURVE_ATTRS, strokeWidth: 1.5, fixed: !this.interactive }),
+      this.attrs(opts, {
+        ...CURVE_ATTRS,
+        strokeWidth: 1.5,
+        straightFirst: false,
+        straightLast: true,
+        fixed: !this.interactive,
+      }),
     );
-    return this.manage(el, 'ray', 'ray', [p1.id, p2.id], {}, opts?.reuse) as JXG.Line;
+    return this.manage(el, 'ray', 'line', [p1.id, p2.id], {}, opts?.reuse) as JXG.Line;
   }
 
   createCircleCenterPoint(center: JXG.Point, boundary: JXG.Point, opts?: CreateOpts): JXG.Circle {

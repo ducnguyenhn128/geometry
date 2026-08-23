@@ -4,7 +4,7 @@
 >
 > Legend: ⬜ chưa làm · 🔨 đang làm · ✅ xong · ⏸ tạm dừng
 >
-> **Tiến độ tổng:** GĐ0–GĐ2 ✅ → GĐ3 tiếp theo
+> **Tiến độ tổng:** GĐ0–GĐ3 ✅ → GĐ4 tiếp theo
 
 ## 1. Mục tiêu
 
@@ -124,11 +124,17 @@ Ghi chú kỹ thuật GĐ2:
 - Dấu bằng cạnh dùng 1 `JXG.Curve` duy nhất với `updateDataArray` override (functional data-plot) thay vì nhiều đoạn con — 1 phần tử managed, cascade/xóa đơn giản.
 - e2e-construct: bấm chọn "đường" (không phải điểm) bắt buộc tránh đúng-điểm-vừa-tạo (vd trung điểm luôn ở t=0.5 của đoạn bất kể bấm đâu) và tránh vùng bị các đường vô hạn khác (⟂/∥/phân giác qua cùng 1 đỉnh) quét qua — đường tròn/tiếp tuyến test đặt ở góc riêng, dựng trước các đường vô hạn khác.
 
-### GĐ3 — Undo/Redo + IO 🔨
+### GĐ3 — Undo/Redo + IO ✅
 - Plan chi tiết: **`planGD3.md`** (replay-rebuild · save chỉ trạng thái · nút ở header)
 - Command/construction-log; Ctrl+Z/Y đầy đủ; save/load `.json`; context menu hoàn chỉnh; export PNG/SVG từ SVG DOM
-- **Tiến độ:** B1 ✅ · B2 ✅ · B3 ✅ · B4 ✅ · B5 (Export PNG/SVG) ✅ → B6 nghiệm thu tổng + polish
-- **Nghiệm thu:** undo/redo mọi loại thao tác không lỗi; save→load tái tạo 100%.
+- **Tiến độ:** B1 ✅ · B2 ✅ · B3 ✅ · B4 ✅ · B5 (Export PNG/SVG) ✅ · B6 (nghiệm thu tổng) ✅
+- **Nghiệm thu:** đạt — `scripts/e2e-undo-matrix.mjs`: hình mẫu 31 đối tượng phủ đủ 19/19 elType; undo từng bước −1 đều mỗi bước → rỗng + pool tên reset; redo đủ số bước + records deep-equal ban đầu; duplicate/kéo glider undo đúng vị trí. `tsc`/`eslint`/`vitest` (40/40)/`build` sạch; cả 4 e2e pass.
+
+Ghi chú kỹ thuật GĐ3 (chi tiết đầy đủ trong `planGD3.md`):
+- Replay-rebuild: 1 code path duy nhất cho mọi op; squash create→remove liền kề (giao điểm thăm dò về net-zero), coalesce move (1 gesture kéo = 1 op), batch xóa cascade đếm độ sâu — chỉ bracket ngoài cùng commit.
+- Sau load file gieo baseline create-ops → undo hành động đầu quay về đúng trạng thái đã mở.
+- Label/text JSXGraph mặc định render overlay HTML NGOÀI `<svg>` → đổi mặc định `display:'internal'`; strip foreignObject khi serialize để raster PNG không bị tainted canvas.
+- Bug thật cuối GĐ3: JSXGraph KHÔNG có elType `ray` — tia tạo bằng `line` với `straightFirst:false, straightLast:true` (record giữ elType `ray`, jxgType `line`), phát hiện qua e2e-undo-matrix.
 
 ### GĐ4 — TikZ exporter v2 ⬜
 - `mappings.ts` 2 chế độ macro/coordinate; options modal; golden-file tests (~15 hình mẫu)
@@ -165,3 +171,4 @@ Ghi chú kỹ thuật GĐ2:
 | 2026-08-23 | **GĐ3-B3 xong**: `io/project-io.ts` (serialize/parse-validate/tải file), `factory.restoreRecords`, nút Save/Open header + Ctrl+S/O, `__geoDraw.projectToJson/loadFromText`; e2e mở rộng: download event, filechooser thật + dialog confirm, deep-equal records, tệp hỏng an toàn | Lưu ý: parse tái dựng record theo trật tự key chuẩn để round-trip byte-stable. vitest 39/39; history/smoke/construct e2e pass. Bước tiếp: B4 context menu |
 | 2026-08-23 | **GĐ3-B4 xong**: `ContextMenuUI` (clamp viewport, đóng Esc/click-ngoài), menu phần tử (Đổi tên/Nhân bản/Ẩn-Hiện/Xóa) + canvas (Chọn tất cả Ctrl+A/Fit/Xóa tất cả), hành động dùng chung shortcuts↔menu, e2e đủ kịch bản | Vá 2 bug: `.context-menu{display:flex}` đè `[hidden]`; batch lồng — chuyển sang đếm độ sâu, chỉ bracket ngoài cùng commit. Sửa thiết kế: sau load gieo baseline create-ops để undo đầu về đúng trạng thái đã mở. vitest 40/40; cả 3 e2e pass. Bước tiếp: B5 export PNG/SVG |
 | 2026-08-23 | **GĐ3-B5 xong**: `io/image-export.ts` (SVG serialize + PNG raster ×2 nền trắng), nút Export SVG/PNG header; chuyển label/text sang `display:'internal'` để chữ nằm trong SVG; e2e: download SVG/PNG, kiểm label trong `<text>`, signature PNG | 2 phát hiện: label/text JSXGraph mặc định là overlay HTML (export svg mất chữ) → đổi mặc định render; foreignObject trong svg làm tainted canvas → strip khi serialize. vitest 40/40; cả 3 e2e pass. Còn B6 nghiệm thu tổng |
+| 2026-08-23 | **GĐ3-B6 xong — GĐ3 hoàn tất**: `scripts/e2e-undo-matrix.mjs` (hình mẫu 31 đối tượng phủ 19/19 elType; undo từng bước −1 đều mỗi bước → rỗng + pool tên reset; redo deep-equal records; duplicate/kéo glider undo đúng); regression smoke+construct+history pass | Fix bug thật: JSXGraph không có elType `ray` → tạo `line` `straightFirst:false`. tsc/eslint/vitest 40/build sạch; cả 4 e2e pass. Bước tiếp: GĐ4 TikZ exporter v2 |
