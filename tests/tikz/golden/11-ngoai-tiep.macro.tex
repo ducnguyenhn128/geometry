@@ -1,0 +1,28 @@
+\documentclass[border=5mm]{standalone}
+\usepackage[T5]{fontenc}
+\usepackage{tkz-euclide}
+\begin{document}
+\begin{tikzpicture}
+% --- Điểm A
+\tkzDefPoint(0,0){A}
+% --- Điểm B
+\tkzDefPoint(4,0){B}
+% --- Điểm C
+\tkzDefPoint(1,3){C}
+\tkzDefCircle[circum](A,B,C)
+\tkzGetFirstPoint{gdH1}
+\tkzGetSecondPoint{gdH2}
+% --- Đoạn thẳng
+\tkzDrawSegment(A,B)
+% --- Đoạn thẳng
+\tkzDrawSegment(B,C)
+% --- Đoạn thẳng
+\tkzDrawSegment(C,A)
+% --- Đường tròn
+\tkzDrawCircle(gdH1,gdH2)
+\tkzDrawPoints(A,B,C)
+\tkzLabelPoint[below left](A){$A$}
+\tkzLabelPoint[below right](B){$B$}
+\tkzLabelPoint[above](C){$C$}
+\end{tikzpicture}
+\end{document}

@@ -3,11 +3,12 @@ import type { CreationRecord } from '../engine/types';
 import type { ExportOptions, PointResolver } from './types';
 import { TikZExportError } from './types';
 import { emitMacroRecord, finishMacro } from './macro';
+import { emitCoordinateRecord, finishCoordinate } from './coordinate';
 
 /**
  * Sinh mã TikZ từ records + resolver tọa độ — HÀM THUẦN, không đụng engine:
  * - macro mode: intent tkz-euclide theo tên điểm cha (bảng mappings planGD4.md §2.2)
- * - coordinate mode: pure TikZ từ tọa độ số (B2)
+ * - coordinate mode: pure TikZ từ tọa độ số (dùng cho preview TikZJax)
  */
 export function exportTikZ(
   records: CreationRecord[],
@@ -18,14 +19,13 @@ export function exportTikZ(
     throw new TikZExportError('Chưa có đối tượng nào để xuất');
   }
   const opts: ExportOptions = { ...defaultOptions(), ...options };
-  if (opts.mode === 'coordinate') {
-    // B2 sẽ bổ sung nhánh pure-TikZ
-    throw new TikZExportError('Chế độ tọa độ sẽ được bổ sung ở bước B2');
-  }
   const ctx = buildCtx(records, resolver, opts);
-  for (const rec of records) {
-    emitMacroRecord(ctx, rec);
+  if (opts.mode === 'coordinate') {
+    for (const rec of records) emitCoordinateRecord(ctx, rec);
+    finishCoordinate(ctx);
+  } else {
+    for (const rec of records) emitMacroRecord(ctx, rec);
+    finishMacro(ctx);
   }
-  finishMacro(ctx);
   return wrapOutput(opts, ctx);
 }

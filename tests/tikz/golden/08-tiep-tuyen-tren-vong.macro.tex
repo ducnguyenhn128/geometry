@@ -1,0 +1,23 @@
+\documentclass[border=5mm]{standalone}
+\usepackage[T5]{fontenc}
+\usepackage{tkz-euclide}
+\begin{document}
+\begin{tikzpicture}
+% --- Điểm O
+\tkzDefPoint(0,0){O}
+% --- Điểm P
+\tkzDefPoint(2,0){P}
+% --- Điểm G
+\tkzDefPoint(0,2){G}
+\tkzDefLine[tangent at=G](O)
+\tkzGetPoint{gdH1}
+% --- Đường tròn
+\tkzDrawCircle(O,P)
+% --- Tiếp tuyến
+\tkzDrawLine(G,gdH1)
+\tkzDrawPoints(O,P,G)
+\tkzLabelPoint[below left](O){$O$}
+\tkzLabelPoint[below right](P){$P$}
+\tkzLabelPoint[above left](G){$G$}
+\end{tikzpicture}
+\end{document}

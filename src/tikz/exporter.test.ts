@@ -309,10 +309,21 @@ describe('exportTikZ — macro mode', () => {
     ).toThrow(TikZExportError);
   });
 
-  it('coordinate mode chưa có ở B1', () => {
-    const { points, resolver } = triangle();
-    expect(() =>
-      exportTikZ(points.map((p) => p.rec), resolver, { mode: 'coordinate' }),
-    ).toThrow(/B2/);
+  it('coordinate mode: \\coordinate + \\draw thuần, không dính tkz', () => {
+    const { A, B, points, resolver } = triangle();
+    const seg = rec('segment', [A.uid, B.uid]);
+    const code = exportTikZ(
+      [...points.map((p) => p.rec), seg],
+      resolver,
+      { mode: 'coordinate' },
+    );
+    expect(code).toContain('\\coordinate (A) at (0,0);');
+    expect(code).toContain('\\coordinate (B) at (4,0);');
+    expect(code).toContain('\\draw (A) -- (B);');
+    expect(code).toContain('\\fill (A) circle (1.6pt);');
+    expect(code).toMatch(/\\node\[[a-z ]+\] at \(.*\) \{\$C\$\};/);
+    expect(code).not.toContain('tkz');
+    // standalone coordinate không cần tkz-euclide
+    expect(code).not.toContain('tkz-euclide');
   });
 });

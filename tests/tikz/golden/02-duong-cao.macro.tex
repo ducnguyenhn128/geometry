@@ -1,0 +1,31 @@
+\documentclass[border=5mm]{standalone}
+\usepackage[T5]{fontenc}
+\usepackage{tkz-euclide}
+\begin{document}
+\begin{tikzpicture}
+% --- Điểm A
+\tkzDefPoint(0,0){A}
+% --- Điểm B
+\tkzDefPoint(4,0){B}
+% --- Điểm C
+\tkzDefPoint(1,3){C}
+% --- Giao điểm H
+\tkzDefPointBy[projection=onto B--C](A)
+\tkzGetPoint{H}
+% --- Đoạn thẳng
+\tkzDrawSegment(A,B)
+% --- Đoạn thẳng
+\tkzDrawSegment(B,C)
+% --- Đoạn thẳng
+\tkzDrawSegment(C,A)
+% --- Đoạn thẳng
+\tkzDrawSegment(B,C)
+% --- Đoạn thẳng
+\tkzDrawSegment(A,H)
+\tkzDrawPoints(A,B,C,H)
+\tkzLabelPoint[below left](A){$A$}
+\tkzLabelPoint[below right](B){$B$}
+\tkzLabelPoint[above left](C){$C$}
+\tkzLabelPoint[above](H){$H$}
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,25 @@
+\documentclass[border=5mm]{standalone}
+\usepackage[T5]{fontenc}
+\begin{document}
+\begin{tikzpicture}
+\definecolor{gdc1}{RGB}{255,0,0}
+% --- Điểm D
+\coordinate (D) at (0,0);
+% --- Điểm E
+\coordinate (E) at (4,0);
+% --- Điểm F
+\coordinate (F) at (4,3);
+% --- Điểm G
+\coordinate (G) at (0,2);
+% --- Đa giác
+\draw[fill=gdc1,fill opacity=0.3] (D) -- (E) -- (F) -- (G) -- cycle;
+\fill (D) circle (1.6pt);
+\fill (E) circle (1.6pt);
+\fill (F) circle (1.6pt);
+\fill (G) circle (1.6pt);
+\node[below left] at (-0.2374,-0.1484) {$D$};
+\node[below right] at (4.2374,-0.1484) {$E$};
+\node[above right] at (4.2107,3.1844) {$F$};
+\node[left] at (-0.2622,2.0983) {$G$};
+\end{tikzpicture}
+\end{document}

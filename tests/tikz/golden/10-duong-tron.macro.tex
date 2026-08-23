@@ -1,0 +1,16 @@
+\documentclass[border=5mm]{standalone}
+\usepackage[T5]{fontenc}
+\usepackage{tkz-euclide}
+\begin{document}
+\begin{tikzpicture}
+% --- Điểm O
+\tkzDefPoint(0,0){O}
+% --- Điểm P
+\tkzDefPoint(2,0){P}
+% --- Đường tròn
+\tkzDrawCircle(O,P)
+\tkzDrawPoints(O,P)
+\tkzLabelPoint[left](O){$O$}
+\tkzLabelPoint[right](P){$P$}
+\end{tikzpicture}
+\end{document}

@@ -1,6 +1,6 @@
 # PLAN GĐ4 — GeoDraw v2: TikZ exporter v2 + Preview
 
-> **Trạng thái:** 🔨 Đang triển khai — **B0 ✅ · B1 ✅** · B2→B5 kế tiếp.
+> **Trạng thái:** 🔨 Đang triển khai — **B0 ✅ · B1 ✅ · B2 ✅** · B3→B5 kế tiếp.
 >
 > Phạm vi (theo `PLAN.md` §5): mappings 2 chế độ **macro/coordinate**; panel mã TikZ; golden-file tests (~15 hình mẫu); preview TikZJax.
 >
@@ -139,14 +139,16 @@ const DEFAULT_OPTIONS: ExportOptions = { mode:'macro', standalone:true, comments
 
 **Kết quả:** tsc/eslint/vitest 62/build sạch. Coordinate mode đang throw "sẽ có ở B2".
 
-### B2 — Coordinate mode + golden-file tests
-**File:** mở rộng `exporter.ts`; `tests/tikz/fixtures/*.json` + `tests/tikz/golden/*.tex`.
+### B2 — Coordinate mode + golden-file tests ✅
+**File:** `src/tikz/coordinate.ts` (mới), `tests/tikz/fixtures.ts` + `golden.test.ts` (mới), sửa `src/tikz/exporter.ts` (branch mode), `vite.config.ts` (include tests/**).
 
-- [ ] Nhánh coordinate-mode pure TikZ (calc library cho line/ray; arc/tick/góc tính số từ math.ts)
-- [ ] 15 fixtures: tam giác+nhãn · đường cao 3 cạnh+dấu vuông · trung trực · trung điểm · phân giác · song song · vuông góc · tiếp tuyến tại điểm trên vòng · 2 tiếp tuyến điểm ngoài · tròn tâm-điểm · ngoại tiếp · cung 3P · đa giác 4 đỉnh fill · góc+đo dài+tick 2 gạch+text · full-matrix (như undo-matrix 31 obj)
-- [ ] Golden test: export(fixture, coords tĩnh) === file vàng (canonicalize CRLF→LF); script regenerate vàng khi chủ ý đổi format
+- [x] coordinate.ts pure-TikZ: \coordinate cho mọi điểm · segment/line/ray/circle/arc tính số từ resolver · polygon fill · angle sector fill · đo/tick/text node · **tiếp tuyến ngoài = tangentContactPoints** (tự giải hình học, không phụ thuộc helper) · đường dựng vô hạn kẻ ±8 đơn vị qua điểm mốc
+- [x] Builder fixture tự TÍNH tọa độ dẫn xuất (midpoint/projection/glider…) — resolver luôn khớp records
+- [x] 15 hình mẫu §4 × 2 chế độ = 30 golden `.tex` byte-stable (`toMatchFileSnapshot` + `-u` regenerate có chủ ý)
+- [x] **Compile pdflatex sạch CẢ 15 file macro golden ngay lần đầu** — đạt trước hạn tiêu chí "Overleaf compile sạch"
+- Kết quả: vitest 94/94 (32 test golden mới); tsc/eslint/build sạch
 
-**Kết quả mong đợi:** golden suite pass; cả 2 mode phủ đủ elType.
+**Ghi chú:** golden UTF-8 giữ nguyên tiếng Việt trong comment (T5); scale nhân thẳng vào số nên bán kính/cung không lệch.
 
 ### B3 — Panel TikZ UI
 **File:** `index.html` (thay placeholder panel phải), `src/ui/tikz-panel.ts` (mới), `src/main.ts`, `src/styles/app.css`, `scripts/e2e-tikz.mjs` (mới).

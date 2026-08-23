@@ -1,0 +1,88 @@
+\documentclass[border=5mm]{standalone}
+\usepackage[T5]{fontenc}
+\usepackage{tkz-euclide}
+\begin{document}
+\begin{tikzpicture}
+% --- Điểm A
+\tkzDefPoint(0,0){A}
+% --- Điểm B
+\tkzDefPoint(4,0){B}
+% --- Điểm C
+\tkzDefPoint(1,3){C}
+% --- Giao điểm H
+\tkzDefPointBy[projection=onto B--C](A)
+\tkzGetPoint{H}
+% --- Trung điểm M
+\tkzDefMidPoint(A,B)
+\tkzGetPoint{M}
+\tkzDefLine[orthogonal=through M](A,B)
+\tkzGetPoint{gdH1}
+\tkzDefLine[bisector](A,B,C)
+\tkzGetPoint{gdH2}
+\tkzDefLine[parallel=through C](A,B)
+\tkzGetPoint{gdH3}
+\tkzDefCircle[circum](A,B,C)
+\tkzGetFirstPoint{gdH4}
+\tkzGetSecondPoint{gdH5}
+% --- Điểm O
+\tkzDefPoint(6,0){O}
+% --- Điểm P
+\tkzDefPoint(8,0){P}
+% --- Điểm trên đối tượng W
+\tkzDefPoint(7,2){W}
+% --- Điểm E
+\tkzDefPoint(10,1){E}
+\tkzDefLine[tangent from=E](O,P)
+\tkzGetPoints{gdH6}{gdH7}
+\tkzDefLine[tangent from=E](O,P)
+\tkzGetPoints{gdH8}{gdH9}
+% --- Điểm S
+\tkzDefPoint(12,0){S}
+% --- Điểm N
+\tkzDefPoint(14,2){N}
+% --- Điểm F
+\tkzDefPoint(16,0){F}
+\tkzDefPoint(14,0){gdH10}
+% --- Đoạn thẳng
+\tkzDrawSegment(A,B)
+% --- Đoạn thẳng
+\tkzDrawSegment(B,C)
+% --- Đoạn thẳng
+\tkzDrawSegment(C,A)
+% --- Đoạn thẳng
+\tkzDrawSegment(B,C)
+% --- Đoạn thẳng
+\tkzDrawSegment(A,H)
+% --- Trung trực
+\tkzDrawLine(M,gdH1)
+% --- Phân giác
+\tkzDrawLine[add=0 and 2](B,gdH2)
+% --- Đoạn thẳng
+\tkzDrawSegment(A,B)
+% --- Song song
+\tkzDrawLine(C,gdH3)
+% --- Đường tròn
+\tkzDrawCircle(gdH4,gdH5)
+% --- Đường tròn
+\tkzDrawCircle(O,P)
+% --- Tiếp tuyến
+\tkzDrawLine(E,gdH6)
+% --- Tiếp tuyến
+\tkzDrawLine(E,gdH9)
+% --- Cung tròn
+\tkzDrawArc(gdH10,F)(S)
+\tkzDrawPoints(A,B,C,H,M,O,P,W,E,S,N,F)
+\tkzLabelPoint[left](A){$A$}
+\tkzLabelPoint[left](B){$B$}
+\tkzLabelPoint[left](C){$C$}
+\tkzLabelPoint[left](H){$H$}
+\tkzLabelPoint[left](M){$M$}
+\tkzLabelPoint[below left](O){$O$}
+\tkzLabelPoint[below right](P){$P$}
+\tkzLabelPoint[above](W){$W$}
+\tkzLabelPoint[right](E){$E$}
+\tkzLabelPoint[right](S){$S$}
+\tkzLabelPoint[right](N){$N$}
+\tkzLabelPoint[right](F){$F$}
+\end{tikzpicture}
+\end{document}

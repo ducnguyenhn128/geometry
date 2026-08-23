@@ -1,0 +1,82 @@
+\documentclass[border=5mm]{standalone}
+\usepackage[T5]{fontenc}
+\begin{document}
+\begin{tikzpicture}
+% --- Điểm A
+\coordinate (A) at (0,0);
+% --- Điểm B
+\coordinate (B) at (4,0);
+% --- Điểm C
+\coordinate (C) at (1,3);
+% --- Giao điểm H
+\coordinate (H) at (2,2);
+% --- Trung điểm M
+\coordinate (M) at (2,0);
+% --- Điểm O
+\coordinate (O) at (6,0);
+% --- Điểm P
+\coordinate (P) at (8,0);
+% --- Điểm trên đối tượng W
+\coordinate (W) at (7,2);
+% --- Điểm E
+\coordinate (E) at (10,1);
+% --- Điểm S
+\coordinate (S) at (12,0);
+% --- Điểm N
+\coordinate (N) at (14,2);
+% --- Điểm F
+\coordinate (F) at (16,0);
+% --- Đoạn thẳng
+\draw (A) -- (B);
+% --- Đoạn thẳng
+\draw (B) -- (C);
+% --- Đoạn thẳng
+\draw (C) -- (A);
+% --- Đoạn thẳng
+\draw (B) -- (C);
+% --- Đoạn thẳng
+\draw (A) -- (H);
+% --- Trung trực
+\draw (2,-8) -- (2,8);
+% --- Phân giác
+\draw (11.391,-3.0615) -- (-3.391,3.0615);
+% --- Đoạn thẳng
+\draw (A) -- (B);
+% --- Song song
+\draw (-7,3) -- (9,3);
+% --- Đường tròn
+\draw (2,1) circle[radius=2.2361];
+% --- Đường tròn
+\draw (6,0) circle[radius=2];
+% --- Tiếp tuyến
+\draw (13.2111,4) -- (1.5196,-6.9229);
+% --- Tiếp tuyến
+\draw (-1.2111,4) -- (14.2451,-0.136);
+% --- Cung tròn
+\draw (16,0) arc[start angle=0,end angle=180,radius=2];
+\fill (A) circle (1.6pt);
+\fill (B) circle (1.6pt);
+\fill (C) circle (1.6pt);
+\fill (H) circle (1.6pt);
+\fill (M) circle (1.6pt);
+\fill (O) circle (1.6pt);
+\fill (P) circle (1.6pt);
+\fill (W) circle (1.6pt);
+\fill (E) circle (1.6pt);
+\fill (S) circle (1.6pt);
+\fill (N) circle (1.6pt);
+\fill (F) circle (1.6pt);
+\node[left] at (-0.2779,-0.0339) {$A$};
+\node[left] at (3.7314,-0.079) {$B$};
+\node[left] at (0.7375,3.0975) {$C$};
+\node[left] at (1.7278,2.0657) {$H$};
+\node[left] at (1.7241,-0.0476) {$M$};
+\node[below left] at (5.802,-0.198) {$O$};
+\node[below right] at (8.2278,-0.1627) {$P$};
+\node[above] at (7.0396,2.2772) {$W$};
+\node[right] at (10.2796,1.0147) {$E$};
+\node[right] at (12.2764,-0.0446) {$S$};
+\node[right] at (14.2764,2.045) {$N$};
+\node[right] at (16.2789,-0.0254) {$F$};
+\end{tikzpicture}
+\end{document}

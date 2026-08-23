@@ -1,0 +1,20 @@
+\documentclass[border=5mm]{standalone}
+\usepackage[T5]{fontenc}
+\begin{document}
+\begin{tikzpicture}
+% --- Điểm S
+\coordinate (S) at (2,0);
+% --- Điểm M
+\coordinate (M) at (0,2);
+% --- Điểm E
+\coordinate (E) at (-2,0);
+% --- Cung tròn
+\draw (2,0) arc[start angle=0,end angle=180,radius=2];
+\fill (S) circle (1.6pt);
+\fill (M) circle (1.6pt);
+\fill (E) circle (1.6pt);
+\node[right] at (2.2656,-0.0885) {$S$};
+\node[above] at (0,2.28) {$M$};
+\node[left] at (-2.2656,-0.0885) {$E$};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,35 @@
+\documentclass[border=5mm]{standalone}
+\usepackage[T5]{fontenc}
+\usepackage{tkz-euclide}
+\begin{document}
+\begin{tikzpicture}
+% --- Điểm A
+\tkzDefPoint(0,0){A}
+% --- Điểm B
+\tkzDefPoint(4,0){B}
+% --- Điểm C
+\tkzDefPoint(1,3){C}
+% --- Văn bản
+% --- Đoạn thẳng
+\tkzDrawSegment(A,B)
+% --- Đoạn thẳng
+\tkzDrawSegment(B,C)
+% --- Đoạn thẳng
+\tkzDrawSegment(C,A)
+% --- Góc
+\tkzMarkAngle[size=.5](A,B,C)
+% --- Số đo
+\tkzLabelAngle[pos=.7](A,B,C){$45^{\circ}$}
+% --- Đoạn thẳng
+\tkzDrawSegment(B,C)
+% --- Số đo
+\tkzLabelSegment[pos=.5,below](B,C){$4.24$}
+% --- Dấu bằng
+\tkzMarkSegments[mark=||,size=.3](B,C)
+\node[anchor=west] at (-1,-1.5) {Hình mẫu GeoDraw};
+\tkzDrawPoints(A,B,C)
+\tkzLabelPoint[below left](A){$A$}
+\tkzLabelPoint[below right](B){$B$}
+\tkzLabelPoint[above](C){$C$}
+\end{tikzpicture}
+\end{document}

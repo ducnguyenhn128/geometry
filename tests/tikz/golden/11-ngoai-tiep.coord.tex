@@ -1,0 +1,26 @@
+\documentclass[border=5mm]{standalone}
+\usepackage[T5]{fontenc}
+\begin{document}
+\begin{tikzpicture}
+% --- Điểm A
+\coordinate (A) at (0,0);
+% --- Điểm B
+\coordinate (B) at (4,0);
+% --- Điểm C
+\coordinate (C) at (1,3);
+% --- Đoạn thẳng
+\draw (A) -- (B);
+% --- Đoạn thẳng
+\draw (B) -- (C);
+% --- Đoạn thẳng
+\draw (C) -- (A);
+% --- Đường tròn
+\draw (2,1) circle[radius=2.2361];
+\fill (A) circle (1.6pt);
+\fill (B) circle (1.6pt);
+\fill (C) circle (1.6pt);
+\node[below left] at (-0.2401,-0.1441) {$A$};
+\node[below right] at (4.2574,-0.1103) {$B$};
+\node[above] at (0.9115,3.2656) {$C$};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,22 @@
+\documentclass[border=5mm]{standalone}
+\usepackage[T5]{fontenc}
+\begin{document}
+\begin{tikzpicture}
+% --- Điểm O
+\coordinate (O) at (0,0);
+% --- Điểm P
+\coordinate (P) at (2,0);
+% --- Điểm G
+\coordinate (G) at (0,2);
+% --- Đường tròn
+\draw (0,0) circle[radius=2];
+% --- Tiếp tuyến
+\draw (-8,2) -- (8,2);
+\fill (O) circle (1.6pt);
+\fill (P) circle (1.6pt);
+\fill (G) circle (1.6pt);
+\node[below left] at (-0.198,-0.198) {$O$};
+\node[below right] at (2.2504,-0.1252) {$P$};
+\node[above left] at (-0.1252,2.2504) {$G$};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,23 @@
+\documentclass[border=5mm]{standalone}
+\usepackage[T5]{fontenc}
+\usepackage{tkz-euclide}
+\begin{document}
+\begin{tikzpicture}
+\definecolor{gdc1}{RGB}{255,0,0}
+% --- Điểm D
+\tkzDefPoint(0,0){D}
+% --- Điểm E
+\tkzDefPoint(4,0){E}
+% --- Điểm F
+\tkzDefPoint(4,3){F}
+% --- Điểm G
+\tkzDefPoint(0,2){G}
+% --- Đa giác
+\tkzDrawPolygon[fill=gdc1,fill opacity=0.3](D,E,F,G)
+\tkzDrawPoints(D,E,F,G)
+\tkzLabelPoint[below left](D){$D$}
+\tkzLabelPoint[below right](E){$E$}
+\tkzLabelPoint[above right](F){$F$}
+\tkzLabelPoint[left](G){$G$}
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,20 @@
+\documentclass[border=5mm]{standalone}
+\usepackage[T5]{fontenc}
+\usepackage{tkz-euclide}
+\begin{document}
+\begin{tikzpicture}
+% --- Điểm S
+\tkzDefPoint(2,0){S}
+% --- Điểm M
+\tkzDefPoint(0,2){M}
+% --- Điểm E
+\tkzDefPoint(-2,0){E}
+\tkzDefPoint(0,0){gdH1}
+% --- Cung tròn
+\tkzDrawArc(gdH1,S)(E)
+\tkzDrawPoints(S,M,E)
+\tkzLabelPoint[right](S){$S$}
+\tkzLabelPoint[above](M){$M$}
+\tkzLabelPoint[left](E){$E$}
+\end{tikzpicture}
+\end{document}
