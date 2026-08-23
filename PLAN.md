@@ -136,10 +136,12 @@ Ghi chú kỹ thuật GĐ3 (chi tiết đầy đủ trong `planGD3.md`):
 - Label/text JSXGraph mặc định render overlay HTML NGOÀI `<svg>` → đổi mặc định `display:'internal'`; strip foreignObject khi serialize để raster PNG không bị tainted canvas.
 - Bug thật cuối GĐ3: JSXGraph KHÔNG có elType `ray` — tia tạo bằng `line` với `straightFirst:false, straightLast:true` (record giữ elType `ray`, jxgType `line`), phát hiện qua e2e-undo-matrix.
 
-### GĐ4 — TikZ exporter v2 ⬜
-- `mappings.ts` 2 chế độ macro/coordinate; options modal; golden-file tests (~15 hình mẫu)
-- Tích hợp TikZJax preview (lazy-load WASM, worker pool, cache)
-- **Nghiệm thu:** copy mã → Overleaf compile sạch lần đầu; preview trong app đúng hình.
+### GĐ4 — TikZ exporter v2 🔨
+- Plan chi tiết: **`planGD4.md`** (exporter hàm thuần records+resolver · preview chỉ coordinate-mode do TikZJax không bundle tkz-euclide · panel phải)
+- `mappings.ts` 2 chế độ macro/coordinate; options panel; golden-file tests (~15 hình mẫu × 2 mode)
+- Tích hợp TikZJax preview (lazy-load CDN, cache, error state)
+- **Tiến độ:** B0 (spike compile) đang làm
+- **Nghiệm thu:** mã macro Overleaf/pdflatex compile sạch lần đầu; preview coordinate-mode đúng hình.
 
 ### GĐ5 — Polish/QA ⬜
 - Touch, responsive, performance (>100 obj), bug-bash checklist, README
@@ -172,3 +174,4 @@ Ghi chú kỹ thuật GĐ3 (chi tiết đầy đủ trong `planGD3.md`):
 | 2026-08-23 | **GĐ3-B4 xong**: `ContextMenuUI` (clamp viewport, đóng Esc/click-ngoài), menu phần tử (Đổi tên/Nhân bản/Ẩn-Hiện/Xóa) + canvas (Chọn tất cả Ctrl+A/Fit/Xóa tất cả), hành động dùng chung shortcuts↔menu, e2e đủ kịch bản | Vá 2 bug: `.context-menu{display:flex}` đè `[hidden]`; batch lồng — chuyển sang đếm độ sâu, chỉ bracket ngoài cùng commit. Sửa thiết kế: sau load gieo baseline create-ops để undo đầu về đúng trạng thái đã mở. vitest 40/40; cả 3 e2e pass. Bước tiếp: B5 export PNG/SVG |
 | 2026-08-23 | **GĐ3-B5 xong**: `io/image-export.ts` (SVG serialize + PNG raster ×2 nền trắng), nút Export SVG/PNG header; chuyển label/text sang `display:'internal'` để chữ nằm trong SVG; e2e: download SVG/PNG, kiểm label trong `<text>`, signature PNG | 2 phát hiện: label/text JSXGraph mặc định là overlay HTML (export svg mất chữ) → đổi mặc định render; foreignObject trong svg làm tainted canvas → strip khi serialize. vitest 40/40; cả 3 e2e pass. Còn B6 nghiệm thu tổng |
 | 2026-08-23 | **GĐ3-B6 xong — GĐ3 hoàn tất**: `scripts/e2e-undo-matrix.mjs` (hình mẫu 31 đối tượng phủ 19/19 elType; undo từng bước −1 đều mỗi bước → rỗng + pool tên reset; redo deep-equal records; duplicate/kéo glider undo đúng); regression smoke+construct+history pass | Fix bug thật: JSXGraph không có elType `ray` → tạo `line` `straightFirst:false`. tsc/eslint/vitest 40/build sạch; cả 4 e2e pass. Bước tiếp: GĐ4 TikZ exporter v2 |
+| 2026-08-23 | Chốt plan chi tiết GĐ4 (`planGD4.md`) | Phát hiện then chốt: TikZJax không bundle tkz-euclide → preview chỉ coordinate-mode; macro chỉ copy/download. MiKTeX local có sẵn cho spike B0 |
