@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoDraw - Vẽ hình học phẳng & Xuất TikZ</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <!-- p5.js từ CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.11.3/p5.min.js"></script>
+    <!-- Font Awesome cho icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <h1><i class="fas fa-drafting-compass"></i> GeoDraw</h1>
+                <span class="subtitle">Vẽ hình học phẳng → TikZ/LaTeX</span>
+            </div>
+            <div class="header-center">
+                <div class="tool-group" id="toolGroup">
+                    <button class="tool-btn active" data-tool="select" title="Chọn/Vôi (V)"><i class="fas fa-mouse-pointer"></i></button>
+                    <button class="tool-btn" data-tool="point" title="Điểm (P)"><i class="fas fa-circle"></i></button>
+                    <button class="tool-btn" data-tool="line" title="Đường thẳng (L)"><i class="fas fa-minus"></i></button>
+                    <button class="tool-btn" data-tool="segment" title="Đoạn thẳng (S)"><i class="fas fa-vector-square"></i></button>
+                    <button class="tool-btn" data-tool="ray" title="Tia (R)"><i class="fas fa-long-arrow-alt-right"></i></button>
+                    <button class="tool-btn" data-tool="circle" title="Đường tròn (C)"><i class="fas fa-circle-notch"></i></button>
+                    <button class="tool-btn" data-tool="arc" title="Cung tròn (A)"><i class="fas fa-archway"></i></button>
+                    <button class="tool-btn" data-tool="polygon" title="Đa giác (G)"><i class="fas fa-draw-polygon"></i></button>
+                    <button class="tool-btn" data-tool="angle" title="Góc (N)"><i class="fas fa-angle"></i></button>
+                    <button class="tool-btn" data-tool="text" title="Văn bản (T)"><i class="fas fa-font"></i></button>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="btn-group">
+                    <button class="btn btn-secondary" id="undoBtn" title="Hoàn tác (Ctrl+Z)"><i class="fas fa-undo"></i></button>
+                    <button class="btn btn-secondary" id="redoBtn" title="Làm lại (Ctrl+Y)"><i class="fas fa-redo"></i></button>
+                </div>
+                <div class="btn-group">
+                    <button class="btn btn-secondary" id="gridToggle" title="Lưới (G)"><i class="fas fa-th"></i></button>
+                    <button class="btn btn-secondary" id="snapToggle" title="Snap to grid (Shift+G)"><i class="fas fa-magnet"></i></button>
+                </div>
+                <div class="btn-group">
+                    <button class="btn btn-primary" id="exportTikzBtn" title="Xuất TikZ (Ctrl+E)"><i class="fas fa-code"></i> TikZ</button>
+                    <button class="btn btn-secondary" id="exportPngBtn" title="Xuất PNG"><i class="fas fa-image"></i></button>
+                    <button class="btn btn-secondary" id="exportSvgBtn" title="Xuất SVG"><i class="fas fa-file-code"></i></button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Sidebar Left - Layers & Objects -->
+            <aside class="sidebar sidebar-left" id="leftSidebar">
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3><i class="fas fa-layer-group"></i> Lớp / Đối tượng</h3>
+                        <button class="panel-toggle" id="leftPanelToggle"><i class="fas fa-chevron-left"></i></button>
+                    </div>
+                    <div class="panel-content">
+                        <div class="layer-controls">
+                            <button class="btn btn-sm btn-secondary" id="addLayerBtn"><i class="fas fa-plus"></i> Thêm lớp</button>
+                        </div>
+                        <ul class="layer-list" id="layerList"></ul>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3><i class="fas fa-info-circle"></i> Thuộc tính</h3>
+                    </div>
+                    <div class="panel-content" id="propertyPanel">
+                        <p class="placeholder">Chọn một đối tượng để xem thuộc tính</p>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Canvas Area -->
+            <main class="canvas-area">
+                <div class="canvas-wrapper" id="canvasWrapper">
+                    <canvas id="mainCanvas"></canvas>
+                    <!-- Overlay canvas for selection preview -->
+                    <canvas id="overlayCanvas"></canvas>
+                </div>
+                <div class="canvas-info">
+                    <div class="coord-display" id="coordDisplay">X: 0, Y: 0</div>
+                    <div class="zoom-control">
+                        <button class="btn btn-sm btn-secondary" id="zoomOut"><i class="fas fa-search-minus"></i></button>
+                        <span id="zoomLevel">100%</span>
+                        <button class="btn btn-sm btn-secondary" id="zoomIn"><i class="fas fa-search-plus"></i></button>
+                        <button class="btn btn-sm btn-secondary" id="zoomReset" title="Fit all">⌂</button>
+                    </div>
+                </div>
+            </main>
+
+            <!-- Sidebar Right - TikZ Preview & Export -->
+            <aside class="sidebar sidebar-right" id="rightSidebar">
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3><i class="fas fa-code"></i> Mã TikZ</h3>
+                        <button class="panel-toggle" id="rightPanelToggle"><i class="fas fa-chevron-right"></i></button>
+                    </div>
+                    <div class="panel-content">
+                        <div class="tikz-toolbar">
+                            <button class="btn btn-sm btn-secondary" id="copyTikzBtn"><i class="fas fa-copy"></i> Copy</button>
+                            <button class="btn btn-sm btn-secondary" id="downloadTexBtn"><i class="fas fa-download"></i> .tex</button>
+                            <button class="btn btn-sm btn-secondary" id="compileTikzBtn"><i class="fas fa-play"></i> Biên dịch</button>
+                        </div>
+                        <div class="tikz-options">
+                            <label><input type="checkbox" id="optStandalone" checked> Document độc lập</label>
+                            <label><input type="checkbox" id="optComments" checked> Thêm chú thích</label>
+                            <label><input type="checkbox" id="optColors" checked> Giữ màu sắc</label>
+                            <label><input type="checkbox" id="optGrid" checked> Hiện lưới</label>
+                        </div>
+                        <pre class="tikz-code" id="tikzCode"><code>// Vẽ hình học trên canvas để tạo mã TikZ</code></pre>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <!-- Status Bar -->
+        <footer class="status-bar">
+            <div class="status-left">
+                <span id="statusMessage">Sẵn sàng</span>
+                <span class="separator">|</span>
+                <span id="objectCount">0 đối tượng</span>
+                <span class="separator">|</span>
+                <span id="selectedCount">0 được chọn</span>
+            </div>
+            <div class="status-right">
+                <span id="gridSize">Lưới: 20px</span>
+                <span class="separator">|</span>
+                <span id="canvasSize">Canvas: 800×600</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Export Modal -->
+    <div class="modal" id="exportModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Xuất mã TikZ / LaTeX</h3>
+                <button class="modal-close" id="closeModal"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="export-options">
+                    <h4>Tùy chọn xuất</h4>
+                    <label><input type="checkbox" id="expStandalone" checked> Document độc lập (có thể compile ngay)</label>
+                    <label><input type="checkbox" id="expPreamble" checked> Bao gồm preamble đầy đủ</label>
+                    <label><input type="checkbox" id="expComments"> Thêm chú thích giải thích</label>
+                    <label><input type="checkbox" id="expColors"> Giữ màu sắc từ canvas</label>
+                    <label><input type="checkbox" id="expGrid"> Hiện lưới tham chiếu</label>
+                    <label><input type="checkbox" id="expCoords"> Hiện toạ độ điểm</label>
+                </div>
+                <div class="export-preview">
+                    <h4>Xem trước mã</h4>
+                    <pre><code id="exportPreview"></code></pre>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="cancelExport">Hủy</button>
+                <button class="btn btn-primary" id="confirmCopy"><i class="fas fa-copy"></i> Copy vào clipboard</button>
+                <button class="btn btn-success" id="confirmDownload"><i class="fas fa-download"></i> Tải file .tex</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Property Editor Modal (for selected object) -->
+    <div class="modal" id="propertyModal">
+        <div class="modal-content small">
+            <div class="modal-header">
+                <h3>Chỉnh sửa thuộc tính</h3>
+                <button class="modal-close"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body" id="propertyModalBody"></div>
+        </div>
+    </div>
+
+    <!-- Context Menu -->
+    <div class="context-menu" id="contextMenu">
+        <div class="context-menu-item" data-action="delete"><i class="fas fa-trash"></i> Xóa</div>
+        <div class="context-menu-item" data-action="duplicate"><i class="fas fa-copy"></i> Nhân bản</div>
+        <div class="context-menu-divider"></div>
+        <div class="context-menu-item" data-action="bringFront"><i class="fas fa-layer-group"></i> Đưa lên trên</div>
+        <div class="context-menu-item" data-action="sendBack"><i class="fas fa-layer-group"></i> Đưa xuống dưới</div>
+        <div class="context-menu-divider"></div>
+        <div class="context-menu-item" data-action="properties"><i class="fas fa-cog"></i> Thuộc tính...</div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/geometry.js"></script>
+    <script src="js/tikz-generator.js"></script>
+    <script src="js/history.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
