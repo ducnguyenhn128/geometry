@@ -11,11 +11,23 @@ interface SavedStyle {
   size?: number;
 }
 
+const POINT_LIKE_TYPES = ['point', 'glider', 'intersection', 'midpoint'];
+
 export class SelectionManager {
   private selected = new Set<string>();
   private savedStyles = new Map<string, SavedStyle>();
+  private changeListeners = new Set<() => void>();
 
   constructor(private readonly host: ToolHost) {}
+
+  onSelectionChange(listener: () => void): () => void {
+    this.changeListeners.add(listener);
+    return () => this.changeListeners.delete(listener);
+  }
+
+  private emitChange(): void {
+    this.changeListeners.forEach((l) => l());
+  }
 
   get elements(): JXG.GeometryElement[] {
     const out: JXG.GeometryElement[] = [];
@@ -48,11 +60,13 @@ export class SelectionManager {
     if (this.selected.has(el.id)) return;
     this.selected.add(el.id);
     this.applyHighlight(el);
+    this.emitChange();
   }
 
   remove(el: JXG.GeometryElement): void {
     if (!this.selected.delete(el.id)) return;
     this.restoreStyle(el);
+    this.emitChange();
   }
 
   clear(): void {
@@ -61,6 +75,7 @@ export class SelectionManager {
       if (el) this.restoreStyle(el);
     }
     this.selected.clear();
+    this.emitChange();
   }
 
   deleteSelected(): void {
@@ -70,6 +85,7 @@ export class SelectionManager {
       this.savedStyles.delete(el.id);
       this.host.factory.remove(el);
     }
+    this.emitChange();
   }
 
   duplicateSelected(): JXG.GeometryElement[] {
@@ -105,7 +121,7 @@ export class SelectionManager {
     if ('size' in vp) saved.size = Number(vp.size ?? 0);
     this.savedStyles.set(el.id, saved);
 
-    const isPoint = ['point', 'glider', 'intersection'].includes(el.elType ?? '');
+    const isPoint = POINT_LIKE_TYPES.includes(el.elType ?? '');
     const attrs: Record<string, unknown> = isPoint
       ? { strokeColor: THEME.selection, fillColor: THEME.selection, size: (saved.size ?? 3) + 1 }
       : {
@@ -123,7 +139,7 @@ export class SelectionManager {
     if (saved.strokeColor !== undefined) attrs.strokeColor = saved.strokeColor;
     if (saved.strokeWidth !== undefined) attrs.strokeWidth = saved.strokeWidth;
     if (saved.fillColor !== undefined) attrs.fillColor = saved.fillColor;
-    if (saved.size !== undefined && ['point', 'glider', 'intersection'].includes(el.elType ?? '')) {
+    if (saved.size !== undefined && POINT_LIKE_TYPES.includes(el.elType ?? '')) {
       attrs.size = saved.size;
     }
     el.setAttribute(attrs as never);

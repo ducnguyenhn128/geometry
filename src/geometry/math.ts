@@ -176,6 +176,10 @@ const curveOf = (p: Extract<Primitive, { kind: 'circle' | 'arc' }>): { c: Vec2; 
 const filterByCurve = (pts: Vec2[], prim: Primitive): Vec2[] =>
   pts.filter((pt) => pointOnPrimitive(pt, prim, 1e-7));
 
+/** true nếu 3 điểm thẳng hàng (diện tích tam giác ≈ 0). */
+export const isCollinear = (a: Vec2, b: Vec2, c: Vec2, eps = 1e-7): boolean =>
+  Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) < eps;
+
 export const circumcircleOf = (
   a: Vec2,
   b: Vec2,

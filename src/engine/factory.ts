@@ -3,6 +3,60 @@ import type { GeoBoard } from './board';
 import { ConstructionLog } from './construction-log';
 import { NameRegistry } from './naming';
 import type { CreationRecord, GeoElementType, ManagedElement } from './types';
+import { formatNumber } from '../utils/math';
+
+/** elType lấy tên từ NameRegistry khi tạo — phải trả tên lại khi xóa. */
+const NAMED_POINT_TYPES: GeoElementType[] = ['point', 'glider', 'intersection', 'midpoint'];
+
+const TICK_SPACING = 0.12;
+const TICK_HALF_LEN = 0.09;
+const MEASUREMENT_ATTRS = {
+  fontSize: 13,
+  strokeColor: '#1e293b',
+  anchorX: 'middle',
+  anchorY: 'middle',
+  fixed: true,
+  highlight: false,
+} as const;
+
+const tickMarkGeometry = (
+  segment: JXG.Line,
+  count: number,
+): { x: number[]; y: number[] } => {
+  const dx = segment.point2.X() - segment.point1.X();
+  const dy = segment.point2.Y() - segment.point1.Y();
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const nx = -uy;
+  const ny = ux;
+  const midx = (segment.point1.X() + segment.point2.X()) / 2;
+  const midy = (segment.point1.Y() + segment.point2.Y()) / 2;
+  const x: number[] = [];
+  const y: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const off = (i - (count - 1) / 2) * TICK_SPACING;
+    const cx = midx + ux * off;
+    const cy = midy + uy * off;
+    x.push(cx - nx * TICK_HALF_LEN, cx + nx * TICK_HALF_LEN, NaN);
+    y.push(cy - ny * TICK_HALF_LEN, cy + ny * TICK_HALF_LEN, NaN);
+  }
+  return { x, y };
+};
+
+const angleBisectorDir = (
+  armStart: JXG.Point,
+  vertex: JXG.Point,
+  armEnd: JXG.Point,
+): { x: number; y: number } => {
+  const d1 = { x: armStart.X() - vertex.X(), y: armStart.Y() - vertex.Y() };
+  const d2 = { x: armEnd.X() - vertex.X(), y: armEnd.Y() - vertex.Y() };
+  const l1 = Math.hypot(d1.x, d1.y) || 1;
+  const l2 = Math.hypot(d2.x, d2.y) || 1;
+  const sum = { x: d1.x / l1 + d2.x / l2, y: d1.y / l1 + d2.y / l2 };
+  const len = Math.hypot(sum.x, sum.y);
+  return len < 1e-6 ? { x: -d1.y / l1, y: d1.x / l1 } : { x: sum.x / len, y: sum.y / len };
+};
 
 export const THEME = {
   primary: '#2563eb',
@@ -223,6 +277,189 @@ export class GeometryFactory {
     return this.manage(el, 'text', 'text', [], { content }) as JXG.Text;
   }
 
+  // --- GĐ2: phép dựng ---
+
+  createMidpoint(a: JXG.Point, b: JXG.Point): JXG.Point {
+    const name = this.names.take();
+    const el = this.createEl<JXG.Point>('midpoint', [a, b], {
+      ...POINT_ATTRS,
+      name,
+      fixed: !this.interactive,
+    });
+    return this.manage(el, 'midpoint', 'midpoint', [a.id, b.id], {}) as JXG.Point;
+  }
+
+  createPerpBisector(a: JXG.Point, b: JXG.Point): { midpoint: JXG.Point; line: JXG.Line } {
+    const midpoint = this.createMidpoint(a, b);
+    const helper = this.jxgBoard.create('line', [a, b], {
+      visible: false,
+      fixed: true,
+      name: '',
+      highlight: false,
+    }) as JXG.Line;
+    const el = this.createEl<JXG.Line>('perpendicular', [helper, midpoint], {
+      ...CURVE_ATTRS,
+      strokeWidth: 1.5,
+      fixed: !this.interactive,
+    });
+    const line = this.manage(el, 'perpbisector', 'perpendicular', [a.id, b.id], {}) as JXG.Line;
+    return { midpoint, line };
+  }
+
+  createPerpendicular(line: JXG.Line, point: JXG.Point): JXG.Line {
+    const el = this.createEl<JXG.Line>('perpendicular', [line, point], {
+      ...CURVE_ATTRS,
+      strokeWidth: 1.5,
+      fixed: !this.interactive,
+    });
+    return this.manage(el, 'perpendicular', 'perpendicular', [line.id, point.id], {}) as JXG.Line;
+  }
+
+  createAltitude(vertex: JXG.Point, side: JXG.Line): { foot: JXG.Point; segment: JXG.Line } {
+    const helper = this.jxgBoard.create('perpendicular', [side, vertex], {
+      visible: false,
+      fixed: true,
+      name: '',
+      highlight: false,
+    }) as JXG.Line;
+    const name = this.names.take();
+    const footEl = this.createEl<JXG.Point>('intersection', [helper, side, 0], {
+      ...POINT_ATTRS,
+      name,
+      size: 2,
+      fixed: !this.interactive,
+    });
+    const foot = this.manage(footEl, 'intersection', 'intersection', [vertex.id, side.id], {
+      role: 'altitude-foot',
+    }) as JXG.Point;
+    const segEl = this.createEl<JXG.Line>('segment', [vertex, foot], {
+      ...CURVE_ATTRS,
+      fixed: !this.interactive,
+    });
+    const segment = this.manage(segEl, 'segment', 'segment', [vertex.id, foot.id], {
+      role: 'altitude',
+    }) as JXG.Line;
+    return { foot, segment };
+  }
+
+  createParallel(line: JXG.Line, point: JXG.Point): JXG.Line {
+    const el = this.createEl<JXG.Line>('parallel', [line, point], {
+      ...CURVE_ATTRS,
+      strokeWidth: 1.5,
+      fixed: !this.interactive,
+    });
+    return this.manage(el, 'parallel', 'parallel', [line.id, point.id], {}) as JXG.Line;
+  }
+
+  createAngleBisector(armStart: JXG.Point, vertex: JXG.Point, armEnd: JXG.Point): JXG.Line {
+    const el = this.createEl<JXG.Line>('bisector', [armStart, vertex, armEnd], {
+      ...CURVE_ATTRS,
+      strokeWidth: 1.5,
+      fixed: !this.interactive,
+    });
+    return this.manage(
+      el,
+      'bisector',
+      'bisector',
+      [armStart.id, vertex.id, armEnd.id],
+      {},
+    ) as JXG.Line;
+  }
+
+  /** Điểm trong vòng → lỗi thân thiện; trên vòng → 1 tiếp tuyến; ngoài → 2 tiếp tuyến. */
+  createTangents(circle: JXG.Circle, point: JXG.Point): JXG.Line[] | { error: string } {
+    const r = circle.Radius();
+    const dist = Math.hypot(point.X() - circle.center.X(), point.Y() - circle.center.Y());
+    const eps = Math.max(r * 1e-6, 1e-6);
+    if (dist < r - eps) {
+      return { error: 'Điểm nằm trong đường tròn — không có tiếp tuyến' };
+    }
+    if (Math.abs(dist - r) <= eps) {
+      const el = this.createEl<JXG.Line>('tangent', [point, circle], {
+        ...CURVE_ATTRS,
+        strokeWidth: 1.5,
+        fixed: !this.interactive,
+      });
+      return [this.manage(el, 'tangent', 'tangent', [circle.id, point.id], {}) as JXG.Line];
+    }
+    return [0, 1].map((index) => {
+      const el = this.createEl<JXG.Line>('tangentto', [circle, point, index], {
+        ...CURVE_ATTRS,
+        strokeWidth: 1.5,
+        fixed: !this.interactive,
+      });
+      return this.manage(el, 'tangent', 'tangentto', [circle.id, point.id], {
+        index,
+      }) as JXG.Line;
+    });
+  }
+
+  // --- GĐ2: style + hiển thị đo ---
+
+  setStyle(element: JXG.GeometryElement, style: Record<string, unknown>): void {
+    element.setAttribute(style as never);
+    const entry = this.managed.get(element.id);
+    if (entry) {
+      entry.record.params.style = {
+        ...(entry.record.params.style as Record<string, unknown> | undefined),
+        ...style,
+      };
+    }
+  }
+
+  renameElement(element: JXG.GeometryElement, newName: string): boolean {
+    if (!this.names.rename(element.name, newName)) return false;
+    element.setAttribute({ name: newName } as never);
+    return true;
+  }
+
+  createLengthMeasurement(segment: JXG.Line): JXG.Text {
+    const el = this.jxgBoard.create(
+      'text',
+      [
+        () => (segment.point1.X() + segment.point2.X()) / 2,
+        () => (segment.point1.Y() + segment.point2.Y()) / 2,
+        () => formatNumber(segment.point1.Dist(segment.point2)),
+      ],
+      { ...MEASUREMENT_ATTRS, anchorY: 'bottom' },
+    ) as JXG.Text;
+    return this.manage(el, 'measurement', 'text', [segment.id], { kind: 'length' }) as JXG.Text;
+  }
+
+  createAngleMeasurement(
+    armStart: JXG.Point,
+    vertex: JXG.Point,
+    armEnd: JXG.Point,
+    angle: JXG.Angle,
+  ): JXG.Text {
+    const radius = 0.7;
+    const el = this.jxgBoard.create(
+      'text',
+      [
+        () => vertex.X() + angleBisectorDir(armStart, vertex, armEnd).x * radius,
+        () => vertex.Y() + angleBisectorDir(armStart, vertex, armEnd).y * radius,
+        () => `${formatNumber((angle.Value() * 180) / Math.PI, 1)}°`,
+      ],
+      MEASUREMENT_ATTRS,
+    ) as JXG.Text;
+    return this.manage(el, 'measurement', 'text', [angle.id], { kind: 'angle' }) as JXG.Text;
+  }
+
+  createTickMark(segment: JXG.Line, count: 1 | 2 | 3): JXG.Curve {
+    const el = this.jxgBoard.create('curve', [[0], [0]], {
+      strokeColor: THEME.ink,
+      strokeWidth: 1.5,
+      highlight: false,
+      fixed: true,
+    }) as JXG.Curve;
+    el.updateDataArray = function (this: JXG.Curve) {
+      const { x, y } = tickMarkGeometry(segment, count);
+      this.dataX = x;
+      this.dataY = y;
+    };
+    return this.manage(el, 'tickmark', 'curve', [segment.id], { count }) as JXG.Curve;
+  }
+
   createGhostPoint(x: number, y: number): JXG.Point {
     const el = this.jxgBoard.create('point', [x, y], {
       name: '',
@@ -250,9 +487,8 @@ export class GeometryFactory {
     for (const el of [element, ...cascade]) {
       const entry = this.managed.get(el.id);
       if (!entry) continue;
-      if (entry.record.elType === 'point' || entry.element.elType === 'glider') {
-        const label = entry.element.getAttribute('name') as string | undefined;
-        if (label) this.names.release(label);
+      if (NAMED_POINT_TYPES.includes(entry.record.elType)) {
+        if (entry.element.name) this.names.release(entry.element.name);
       }
       this.managed.delete(el.id);
       this.log.markRemoved(entry.uid);

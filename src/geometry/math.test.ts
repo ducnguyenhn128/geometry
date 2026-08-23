@@ -5,6 +5,7 @@ import {
   distPointToArc,
   distPointToSegment,
   intersectPrimitives,
+  isCollinear,
 } from './math';
 
 const v = (x: number, y: number) => ({ x, y });
@@ -86,6 +87,15 @@ describe('distPointToArc', () => {
   });
   it('ngoài khoảng cung → khoảng cách tới mút', () => {
     expect(distPointToArc(v(0, -1), quarter)).toBeCloseTo(Math.SQRT2);
+  });
+});
+
+describe('isCollinear', () => {
+  it('3 điểm thẳng hàng', () => {
+    expect(isCollinear(v(0, 0), v(1, 1), v(2, 2))).toBe(true);
+  });
+  it('3 điểm không thẳng hàng', () => {
+    expect(isCollinear(v(0, 0), v(1, 1), v(2, 3))).toBe(false);
   });
 });
 

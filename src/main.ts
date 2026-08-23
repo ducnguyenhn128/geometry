@@ -11,6 +11,7 @@ import { TOOL_DESCRIPTORS } from './tools/registry';
 import { SelectionManager } from './tools/pointer-tool';
 import { installKeyboardShortcuts } from './ui/shortcuts';
 import { ObjectListUI } from './ui/object-list';
+import { PropertyPanelUI } from './ui/property-panel';
 import { ToolbarUI } from './ui/toolbar';
 
 const $id = <T extends HTMLElement>(id: string): T => {
@@ -100,9 +101,11 @@ canvasEl.addEventListener('dblclick', () => {
 
 const toolbar = new ToolbarUI($id<HTMLDivElement>('toolGroup'), selectTool);
 
-new ObjectListUI(document.querySelector('.sidebar-left .panel') as HTMLElement, factory, (el) => {
+new ObjectListUI($id<HTMLDivElement>('objectListPanel'), factory, (el) => {
   if (activeToolId === 'pointer') selection.set([el]);
 });
+
+new PropertyPanelUI($id<HTMLDivElement>('propertyPanel'), factory, selection);
 
 installKeyboardShortcuts({
   getActiveTool: () => activeTool,

@@ -25,7 +25,14 @@ export const elementToPrimitive = (
     const line = el as JXG.Line;
     return { kind: 'segment', a: usrPos(line.point1), b: usrPos(line.point2) };
   }
-  if (elType === 'line') {
+  if (
+    elType === 'line' ||
+    elType === 'perpendicular' ||
+    elType === 'parallel' ||
+    elType === 'bisector' ||
+    elType === 'tangent' ||
+    elType === 'tangentto'
+  ) {
     const line = el as JXG.Line;
     return { kind: 'line', a: usrPos(line.point1), b: usrPos(line.point2) };
   }
@@ -56,12 +63,23 @@ export const elementToPrimitive = (
 };
 
 export const isCurveElement = (el: JXG.GeometryElement): boolean =>
-  ['segment', 'line', 'ray', 'circle', 'arc', 'circumcirclearc', 'polygon'].includes(
-    el.elType ?? '',
-  );
+  [
+    'segment',
+    'line',
+    'ray',
+    'circle',
+    'arc',
+    'circumcirclearc',
+    'polygon',
+    'perpendicular',
+    'parallel',
+    'bisector',
+    'tangent',
+    'tangentto',
+  ].includes(el.elType ?? '');
 
 export const isPointElement = (el: JXG.GeometryElement): boolean =>
-  ['point', 'glider', 'intersection'].includes(el.elType ?? '');
+  ['point', 'glider', 'intersection', 'midpoint'].includes(el.elType ?? '');
 
 export const polygonBorderSegments = (
   poly: JXG.Polygon,

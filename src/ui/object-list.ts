@@ -37,7 +37,7 @@ export class ObjectListUI {
       label.className = 'object-name';
       label.textContent =
         m.record.elType === 'point' || m.record.elType === 'glider'
-          ? String(el.getAttribute('name') ?? '')
+          ? el.name
           : TYPE_LABELS_VI[m.record.elType];
 
       const eyeBtn = document.createElement('button');

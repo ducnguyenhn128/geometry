@@ -4,7 +4,7 @@
 >
 > Legend: ⬜ chưa làm · 🔨 đang làm · ✅ xong · ⏸ tạm dừng
 >
-> **Tiến độ tổng:** GĐ0–GĐ1 ✅ → GĐ2 tiếp theo
+> **Tiến độ tổng:** GĐ0–GĐ2 ✅ → GĐ3 tiếp theo
 
 ## 1. Mục tiêu
 
@@ -108,11 +108,21 @@ Ghi chú kỹ thuật GĐ1:
 - Expose `window.__geoDraw.factory` cho e2e/debug console.
 - ESLint: config block riêng cho `scripts/**/*.mjs` với globals node+browser.
 
-### GĐ2 — Constructions ⬜
-- 8 phép dựng: giao điểm, trung điểm, trung trực, vuông góc, đường cao, song song, phân giác, tiếp tuyến
-- Test-matrix drag cho từng phép; style panel (màu/nét/đứt/fill); đổi tên nhãn
-- Hiển thị đo: giá trị góc, độ dài, dấu góc vuông, tick marks
-- **Nghiệm thu:** hình chuẩn đề thi (tam giác + 3 đường cao + phân giác + trung tuyến) vẽ <1 phút, drag ổn định.
+### GĐ2 — Constructions ✅
+- [x] 8 phép dựng: giao điểm, trung điểm, trung trực, vuông góc, đường cao, song song, phân giác, tiếp tuyến (`engine/factory.ts` + `tools/construct/`)
+- [x] Style panel (màu/nét/đứt/fill/ẩn-hiện) + đổi tên nhãn (`ui/property-panel.ts`, `naming.ts: takeSpecific/rename`)
+- [x] Hiển thị đo: độ dài đoạn, giá trị góc, dấu góc vuông, tick marks (`factory.ts: createLengthMeasurement/createAngleMeasurement/createTickMark`)
+- **Nghiệm thu:** đạt — `scripts/e2e-construct.mjs`: tam giác ABC + 3 đường cao + trung trực + trung điểm + vuông góc + song song + phân giác + giao điểm + tiếp tuyến (điểm ngoài → 2 tiếp tuyến) + đo độ dài/góc + tick mark + đổi tên nhãn; kéo điểm → các phép dựng phụ thuộc (vuông góc ⟂BC) tính lại đúng. `tsc`/`eslint`/`vitest` (19/19)/`build` sạch; `e2e-smoke.mjs` (GĐ1) vẫn pass.
+
+Ghi chú kỹ thuật GĐ2:
+- **`getAttribute('name')` không phản ánh tên sau khi đổi** — JSXGraph cập nhật `element.name` (+ `board.elementsByName`) khi `setAttribute({name})`, nhưng KHÔNG đồng bộ lại `visProp.name` (nơi `getAttribute('name')` đọc) → phải đọc `element.name` trực tiếp ở mọi nơi hiển thị/so sánh tên (naming registry, object-list, property panel). Bug thật, phát hiện qua e2e (đổi tên A→P không nhận ra).
+- **SmartPicker thiếu elType GĐ2** — `POINT_EL_TYPES`/`CURVE_EL_TYPES` (picker.ts) và `elementToPrimitive`/`isCurveElement`/`isPointElement` (element-primitive.ts) chỉ liệt kê elType GĐ1, thiếu `midpoint` (điểm) và `perpendicular/parallel/bisector/tangent/tangentto` (đường) → các đối tượng GĐ2 không thể click-chọn/tạo giao điểm được. Đã bổ sung đầy đủ; đây là bug thật (không phải chỉ thiếu test), ảnh hưởng cả PointerTool chọn đối tượng lẫn IntersectTool.
+- Tiếp tuyến: điểm trên vòng dùng `tangent` (glider/point trùng conic → polar = tiếp tuyến thật); điểm ngoài dùng `tangentto` (polar ∩ conic → 2 điểm tiếp xúc → 2 tiếp tuyến); điểm trong → lỗi thân thiện, không tạo. JSXGraph `tangent` với điểm KHÔNG nằm trên đường tròn chỉ cho ra đường polar (không phải tiếp tuyến thật) — phải phân loại theo khoảng cách tâm trước khi chọn macro.
+- `createPerpendicular`/`createParallel`/`createAngleBisector` đều dùng `board.create(...)` với type string không có trong d.ts (`tangentto`) — an toàn nhờ overload generic đầu tiên của `Board.create<T>(elementType: string, ...)` trong `jsxgraph/distrib/index.d.ts`, cùng cách `circumcirclearc` đã dùng ở GĐ1.
+- Trung trực = trung điểm (managed) + `perpendicular` qua trung điểm, dùng 1 đường AB ẩn (`visible:false`, không managed) làm hướng — JSXGraph tự cascade xóa đường ẩn này khi xóa A hoặc B (đi qua `childElements` thật của board, không phải qua `record.parentIds` của ta).
+- Đường cao = đoạn đỉnh–chân, chân là `intersection` giữa `perpendicular` ẩn và cạnh đối — record cho chân/đoạn dùng `parentIds: [vertex, side]` (ý nghĩa hình học) chứ không phải id của đường vuông góc ẩn.
+- Dấu bằng cạnh dùng 1 `JXG.Curve` duy nhất với `updateDataArray` override (functional data-plot) thay vì nhiều đoạn con — 1 phần tử managed, cascade/xóa đơn giản.
+- e2e-construct: bấm chọn "đường" (không phải điểm) bắt buộc tránh đúng-điểm-vừa-tạo (vd trung điểm luôn ở t=0.5 của đoạn bất kể bấm đâu) và tránh vùng bị các đường vô hạn khác (⟂/∥/phân giác qua cùng 1 đỉnh) quét qua — đường tròn/tiếp tuyến test đặt ở góc riêng, dựng trước các đường vô hạn khác.
 
 ### GĐ3 — Undo/Redo + IO ⬜
 - Command/construction-log; Ctrl+Z/Y đầy đủ; save/load `.json`; context menu hoàn chỉnh; export PNG/SVG từ SVG DOM
@@ -146,3 +156,4 @@ Ghi chú kỹ thuật GĐ1:
 | 2026-08-23 | Chốt plan, lưu PLAN.md | Bắt đầu GĐ0 |
 | 2026-08-23 | **GĐ0 xong**: git repo, prototype → docs/prototype, Vite+TS+Vitest+ESLint+JSXGraph, GeoBoard wrapper, shell HTML/CSS | tsc/vitest/eslint/build sạch; smoke test preview 200. Bước tiếp: GĐ1 tools cơ bản |
 | 2026-08-23 | **GĐ1 xong**: factory + auto-label, 11 tools vẽ, smart-pick (giao điểm tiềm năng), select/move/delete cascade + duplicate Ctrl+D, toolbar/object-list/shortcuts, e2e smoke Playwright | Drag kiểm chứng bằng native JSXGraph (fixed toggle theo tool). Bước tiếp: GĐ2 constructions |
+| 2026-08-23 | **GĐ2 xong**: 8 phép dựng (`tools/construct/`) + factory methods + property panel (đổi tên/màu/nét/fill/ẩn) + hiển thị đo (độ dài/góc/dấu vuông/tick mark) + e2e-construct.mjs | Vá 2 bug thật phát hiện qua e2e: `getAttribute('name')` không đồng bộ sau rename (phải đọc `element.name`), và SmartPicker thiếu elType GĐ2 (`midpoint`/`perpendicular`/`parallel`/`bisector`/`tangent`/`tangentto`) khiến các đối tượng mới không click-chọn được. Bước tiếp: GĐ3 undo/redo + IO |

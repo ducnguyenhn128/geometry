@@ -57,6 +57,14 @@ export class PreviewPool {
     this.moveGhosts([a, b]);
   }
 
+  showLine(a: Vec2, b: Vec2): void {
+    const [ga, gb] = this.ensureGhosts(2);
+    this.ensureShape('line', () =>
+      this.factory.jxgBoard.create('line', [ga, gb], PREVIEW_STYLE),
+    );
+    this.moveGhosts([a, b]);
+  }
+
   showCircle(center: Vec2, boundary: Vec2): void {
     const [gc, gp] = this.ensureGhosts(2);
     this.ensureShape('circle', () =>

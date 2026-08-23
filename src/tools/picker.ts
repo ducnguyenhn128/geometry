@@ -21,8 +21,20 @@ export interface PickTarget {
   object?: JXG.GeometryElement;
 }
 
-const POINT_EL_TYPES = ['point', 'glider', 'intersection'];
-const CURVE_EL_TYPES = ['segment', 'line', 'ray', 'circle', 'arc', 'circumcirclearc'];
+const POINT_EL_TYPES = ['point', 'glider', 'intersection', 'midpoint'];
+const CURVE_EL_TYPES = [
+  'segment',
+  'line',
+  'ray',
+  'circle',
+  'arc',
+  'circumcirclearc',
+  'perpendicular',
+  'parallel',
+  'bisector',
+  'tangent',
+  'tangentto',
+];
 
 /**
  * Smart-pick kiểu GeoGebra: ưu tiên điểm có sẵn → giao điểm tiềm năng →

@@ -7,6 +7,11 @@ import {
 } from './drawing/composite-tools';
 import { LineTool, RayTool, SegmentTool } from './drawing/two-point-tools';
 import { PointerTool } from './pointer-tool';
+import { IntersectTool } from './construct/intersect-tool';
+import { MidpointTool, PerpBisectorTool } from './construct/point-pair-tools';
+import { PerpendicularTool, ParallelTool, AltitudeTool } from './construct/line-point-tools';
+import { BisectorTool } from './construct/bisector-tool';
+import { TangentTool } from './construct/tangent-tool';
 
 export interface ToolDescriptor {
   readonly id: string;
@@ -93,5 +98,61 @@ export const TOOL_DESCRIPTORS: ToolDescriptor[] = [
     title: 'Văn bản',
     shortcut: 't',
     create: (h) => new TextTool(h),
+  },
+  {
+    id: 'intersect',
+    icon: 'fa-circle-plus',
+    title: 'Giao điểm',
+    shortcut: 'i',
+    create: (h) => new IntersectTool(h),
+  },
+  {
+    id: 'midpoint',
+    icon: 'fa-circle-dot',
+    title: 'Trung điểm',
+    shortcut: 'm',
+    create: (h) => new MidpointTool(h),
+  },
+  {
+    id: 'perpbisector',
+    icon: 'fa-arrows-turn-right',
+    title: 'Đường trung trực',
+    shortcut: 'b',
+    create: (h) => new PerpBisectorTool(h),
+  },
+  {
+    id: 'perpendicular',
+    icon: 'fa-arrows-turn-right',
+    title: 'Đường vuông góc',
+    shortcut: 'u',
+    create: (h) => new PerpendicularTool(h),
+  },
+  {
+    id: 'altitude',
+    icon: 'fa-diagram-project',
+    title: 'Đường cao',
+    shortcut: 'h',
+    create: (h) => new AltitudeTool(h),
+  },
+  {
+    id: 'parallel',
+    icon: 'fa-grip-lines',
+    title: 'Đường song song',
+    shortcut: 'd',
+    create: (h) => new ParallelTool(h),
+  },
+  {
+    id: 'bisector',
+    icon: 'fa-arrows-split-up-and-left',
+    title: 'Phân giác',
+    shortcut: 'f',
+    create: (h) => new BisectorTool(h),
+  },
+  {
+    id: 'tangent',
+    icon: 'fa-hand-point-right',
+    title: 'Tiếp tuyến',
+    shortcut: 'k',
+    create: (h) => new TangentTool(h),
   },
 ];

@@ -11,7 +11,16 @@ export type GeoElementType =
   | 'arc'
   | 'polygon'
   | 'angle'
-  | 'text';
+  | 'text'
+  // GĐ2 constructions
+  | 'midpoint'
+  | 'perpendicular'
+  | 'perpbisector'
+  | 'parallel'
+  | 'bisector'
+  | 'tangent'
+  | 'measurement'
+  | 'tickmark';
 
 export interface CreationRecord {
   uid: string;
@@ -39,6 +48,15 @@ export const TYPE_LABELS_VI: Record<GeoElementType, string> = {
   polygon: 'Đa giác',
   angle: 'Góc',
   text: 'Văn bản',
+  // GĐ2
+  midpoint: 'Trung điểm',
+  perpendicular: 'Vuông góc',
+  perpbisector: 'Trung trực',
+  parallel: 'Song song',
+  bisector: 'Phân giác',
+  tangent: 'Tiếp tuyến',
+  measurement: 'Số đo',
+  tickmark: 'Dấu bằng',
 };
 
 export const TYPE_ICONS: Record<GeoElementType, string> = {
@@ -53,4 +71,13 @@ export const TYPE_ICONS: Record<GeoElementType, string> = {
   polygon: 'fa-draw-polygon',
   angle: 'fa-angle-left',
   text: 'fa-font',
+  // GĐ2
+  midpoint: 'fa-circle-dot',
+  perpendicular: 'fa-arrows-turn-right',
+  perpbisector: 'fa-arrows-turn-right',
+  parallel: 'fa-grip-lines',
+  bisector: 'fa-arrows-split-up-and-left',
+  tangent: 'fa-hand-point-right',
+  measurement: 'fa-ruler',
+  tickmark: 'fa-equals',
 };
