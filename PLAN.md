@@ -4,7 +4,7 @@
 >
 > Legend: ⬜ chưa làm · 🔨 đang làm · ✅ xong · ⏸ tạm dừng
 >
-> **Tiến độ tổng:** GĐ0 ✅ → GĐ1 tiếp theo
+> **Tiến độ tổng:** GĐ0–GĐ1 ✅ → GĐ2 tiếp theo
 
 ## 1. Mục tiêu
 
@@ -94,12 +94,19 @@ Ghi chú kỹ thuật GĐ0:
 - Grid của JSXGraph gồm 2 curve `elType: 'grid'` (major/minor) → toggle visibility phải duyệt cả hai.
 - Board không phát event `'update'` → hiển thị % zoom tự cập nhật qua wheel listener + nút zoom.
 
-### GĐ1 — Tools cơ bản ⬜
-- Factory + auto-label A, B, C…
-- Tools: điểm, đoạn thẳng, đường thẳng, tia, đường tròn (tâm–điểm), đường tròn 3P, cung 3P, đa giác, góc, văn bản
-- Smart-pick: hover snap lên đối tượng có sẵn + phát hiện giao điểm tiềm năng
-- Select/move/delete/duplicate; preview overlay cho tool nhiều bước; hint trạng thái
-- **Nghiệm thu:** tam giác ABC + đường tròn; kéo A thì mọi thứ chạy theo; không crash.
+### GĐ1 — Tools cơ bản ✅
+- [x] Factory + auto-label A, B, C… (`factory.ts` + `naming.ts`: pool tên chung, trả tên về pool khi xóa)
+- [x] Tools: điểm, đoạn thẳng, đường thẳng, tia, đường tròn (tâm–điểm), đường tròn 3P, cung 3P, đa giác, góc, văn bản — registry 11 tools + phím tắt v/p/s/l/r/c/o/a/g/n/t
+- [x] Smart-pick: ưu tiên điểm có sẵn → giao điểm tiềm năng (tự tính từ primitives) → đối tượng (glider); snap marker
+- [x] Select/move/delete cascade + duplicate Ctrl+D (điểm/văn bản tự do); preview overlay cho tool nhiều bước; hint trạng thái; object-list panel
+- **Nghiệm thu:** đạt — e2e smoke Playwright (`scripts/e2e-smoke.mjs`): dựng tam giác ABC + đoạn + đa giác + góc + đường tròn ngoại tiếp + cung/văn bản; kéo A → góc đổi theo; kéo điểm cha → R ngoại tiết đổi; xóa A cascade 12→8 đối tượng; 0 lỗi runtime. `tsc`/`eslint`/`vitest` (17/17)/`build` sạch.
+
+Ghi chú kỹ thuật GĐ1:
+- Drag tận dụng native JSXGraph: khi tool ≠ pointer thì mọi element bị `fixed:true` (chặn drag vô tình làm hỏng hình) — muốn kéo phải đang ở tool Chọn/Di chuyển.
+- Smart-pick tự tính giao điểm tiềm năng từ primitives (segment/line/ray/circle/arc/cạnh đa giác); bỏ qua cặp đối tượng có chung cha để tránh giao điểm suy biến.
+- `GeometryFactory.remove()` xóa đệ quy theo cây phụ thuộc (`childElements`) và mark removed trong construction-log (chuẩn bị cho GĐ3 undo).
+- Expose `window.__geoDraw.factory` cho e2e/debug console.
+- ESLint: config block riêng cho `scripts/**/*.mjs` với globals node+browser.
 
 ### GĐ2 — Constructions ⬜
 - 8 phép dựng: giao điểm, trung điểm, trung trực, vuông góc, đường cao, song song, phân giác, tiếp tuyến
@@ -138,3 +145,4 @@ Ghi chú kỹ thuật GĐ0:
 |---|---|---|
 | 2026-08-23 | Chốt plan, lưu PLAN.md | Bắt đầu GĐ0 |
 | 2026-08-23 | **GĐ0 xong**: git repo, prototype → docs/prototype, Vite+TS+Vitest+ESLint+JSXGraph, GeoBoard wrapper, shell HTML/CSS | tsc/vitest/eslint/build sạch; smoke test preview 200. Bước tiếp: GĐ1 tools cơ bản |
+| 2026-08-23 | **GĐ1 xong**: factory + auto-label, 11 tools vẽ, smart-pick (giao điểm tiềm năng), select/move/delete cascade + duplicate Ctrl+D, toolbar/object-list/shortcuts, e2e smoke Playwright | Drag kiểm chứng bằng native JSXGraph (fixed toggle theo tool). Bước tiếp: GĐ2 constructions |

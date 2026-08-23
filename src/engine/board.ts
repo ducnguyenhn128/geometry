@@ -111,6 +111,14 @@ export class GeoBoard {
     return this.jxgBoard.zoomX;
   }
 
+  /** Đổi dung sai pixel sang khoảng cách thế giới theo zoom hiện tại. */
+  worldTolerance(px: number): number {
+    const bb = this.jxgBoard.getBoundingBox();
+    const widthPx =
+      (this.jxgBoard.containerObj as HTMLElement | undefined)?.clientWidth || 800;
+    return ((bb[2] - bb[0]) / widthPx) * px;
+  }
+
   /** Tọa độ thực (hệ toán) của sự kiện con trỏ, đã qua snap nếu bật. */
   pointerWorldPosition(evt: PointerEvent | MouseEvent): { x: number; y: number } {
     const [sx, sy] = this.jxgBoard.getUsrCoordsOfMouse(evt);

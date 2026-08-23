@@ -1,0 +1,50 @@
+import { TOOL_DESCRIPTORS } from '../tools/registry';
+import type { BaseTool } from '../tools/base-tool';
+
+export interface ShortcutHandlers {
+  getActiveTool(): BaseTool | undefined;
+  selectTool(toolId: string): void;
+  deleteSelection(): void;
+  duplicateSelection(): void;
+  cancelActiveTool(): void;
+}
+
+export const installKeyboardShortcuts = (handlers: ShortcutHandlers): void => {
+  const shortcutMap = new Map<string, string>();
+  for (const d of TOOL_DESCRIPTORS) shortcutMap.set(d.shortcut, d.id);
+
+  document.addEventListener('keydown', (e: KeyboardEvent) => {
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+
+    if (e.key === 'Escape') {
+      handlers.cancelActiveTool();
+      return;
+    }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      handlers.deleteSelection();
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'Enter') {
+      handlers.getActiveTool()?.onKey('Enter');
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+      e.preventDefault();
+      handlers.duplicateSelection();
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    const toolId = shortcutMap.get(e.key.toLowerCase());
+    if (toolId) handlers.selectTool(toolId);
+  });
+};

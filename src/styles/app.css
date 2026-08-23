@@ -126,6 +126,77 @@ body {
   padding: 4px;
 }
 
+.tool-btn {
+  width: 36px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    color 150ms ease;
+}
+
+.tool-btn:hover {
+  background: #e2e8f0;
+  color: var(--text-primary);
+}
+
+.tool-btn.active {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+/* Object list */
+.object-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.object-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+
+.object-row:hover {
+  background: var(--bg-tertiary);
+}
+
+.object-row i {
+  width: 16px;
+  font-size: 12px;
+  color: var(--primary);
+}
+
+.object-name {
+  flex: 1;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.btn-eye {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.btn-eye:hover {
+  color: var(--primary);
+}
+
 /* Main layout */
 .main-content {
   display: flex;
