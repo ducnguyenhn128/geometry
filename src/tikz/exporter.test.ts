@@ -1,0 +1,318 @@
+import { describe, expect, it } from 'vitest';
+import type { CreationRecord, GeoElementType } from '../engine/types';
+import { exportTikZ } from './exporter';
+import { TikZExportError } from './types';
+
+let uidCounter = 0;
+const rec = (
+  elType: GeoElementType,
+  parentIds: string[] = [],
+  params: Record<string, unknown> = {},
+  name?: string,
+  jxgType?: string,
+): CreationRecord => {
+  uidCounter += 1;
+  return {
+    uid: `u${uidCounter}`,
+    elType,
+    jxgType: jxgType ?? elType,
+    parentIds,
+    params,
+    name,
+  };
+};
+
+interface FixturePoint {
+  uid: string;
+  rec: CreationRecord;
+  x: number;
+  y: number;
+}
+
+const freePoint = (name: string, x: number, y: number): FixturePoint => {
+  uidCounter += 1;
+  const uid = `u${uidCounter}`;
+  return {
+    uid,
+    rec: { uid, elType: 'point', jxgType: 'point', parentIds: [], params: { x, y }, name },
+    x,
+    y,
+  };
+};
+
+/** Resolver từ bảng tọa độ tĩnh — mô phỏng board thật cho golden/unit tests. */
+const resolverOf = (points: FixturePoint[]) => {
+  const map = new Map(points.map((p) => [p.uid, { x: p.x, y: p.y }]));
+  return (uid: string): { x: number; y: number } => {
+    const p = map.get(uid);
+    if (!p) throw new Error(`Thiếu tọa độ fixture cho ${uid}`);
+    return p;
+  };
+};
+
+/** Resolver mở rộng với tọa độ của ĐIỂM DẪN XUẤT (trung điểm, giao điểm…) —
+ * board thật cung cấp đủ qua element.X()/Y(), fixture phải tương tự. */
+const resolverWith = (
+  points: FixturePoint[],
+  derived: { rec: CreationRecord; x: number; y: number }[] = [],
+) => {
+  const base = resolverOf(points);
+  const extra = new Map(derived.map((d) => [d.rec.uid, { x: d.x, y: d.y }]));
+  return (uid: string): { x: number; y: number } =>
+    extra.get(uid) ?? base(uid);
+};
+
+const triangle = () => {
+  const A = freePoint('A', 0, 0);
+  const B = freePoint('B', 4, 0);
+  const C = freePoint('C', 1, 3);
+  return { A, B, C, points: [A, B, C], resolver: resolverOf([A, B, C]) };
+};
+
+describe('exportTikZ — macro mode', () => {
+  it('tam giác + đoạn: def trước draw, nhãn heuristic, DrawPoints gộp', () => {
+    const { A, B, C, resolver } = triangle();
+    const seg = rec('segment', [A.uid, B.uid]);
+    const code = exportTikZ([A.rec, B.rec, C.rec, seg], resolver);
+    expect(code).toContain('\\tkzDefPoint(0,0){A}');
+    expect(code).toContain('\\tkzDefPoint(4,0){B}');
+    expect(code).toContain('\\tkzDefPoint(1,3){C}');
+    expect(code.indexOf('\\tkzDefPoint')).toBeLessThan(code.indexOf('\\tkzDrawSegment(A,B)'));
+    expect(code).toContain('\\tkzDrawPoints(A,B,C)');
+    // C ở đỉnh trên → nhãn hướng trên; A trái-dưới → below left
+    expect(code).toMatch(/\\tkzLabelPoint\[(above|above right)\]\(C\)\{\$C\$\}/);
+    expect(code).toContain('\\tkzLabelPoint[below left](A){$A$}');
+    // standalone mặc định
+    expect(code.startsWith('\\documentclass[border=5mm]{standalone}')).toBe(true);
+    expect(code).toContain('\\usepackage{tkz-euclide}');
+  });
+
+  it('chế độ bare: không documentclass, có ghi chú yêu cầu package', () => {
+    const { A, resolver } = triangle();
+    const code = exportTikZ([A.rec], resolver, { standalone: false });
+    expect(code).not.toContain('documentclass');
+    expect(code).toContain('Yêu cầu');
+    expect(code).toContain('\\begin{tikzpicture}');
+  });
+
+  it('scale nhân trực tiếp vào tọa độ', () => {
+    const { points, resolver } = triangle();
+    const code = exportTikZ(points.map((p) => p.rec), resolver, { scale: 2 });
+    expect(code).toContain('\\tkzDefPoint(8,0){B}');
+    expect(code).toContain('\\tkzDefPoint(2,6){C}');
+  });
+
+  it('trung điểm: DefMidPoint + GetPoint và nằm trong DrawPoints', () => {
+    const { A, B, points } = triangle();
+    const M = rec('midpoint', [A.uid, B.uid], {}, 'M');
+    const code = exportTikZ(
+      [...points.map((p) => p.rec), M],
+      resolverWith(points, [{ rec: M, x: 2, y: 0 }]),
+    );
+    expect(code).toContain('\\tkzDefMidPoint(A,B)');
+    expect(code).toContain('\\tkzGetPoint{M}');
+    expect(code).toContain('\\tkzDrawPoints(A,B,C,M)');
+  });
+
+  it('trung trực: orthogonal=through qua tên trung điểm', () => {
+    const { A, B, points } = triangle();
+    const M = rec('midpoint', [A.uid, B.uid], {}, 'M');
+    const pb = rec('perpbisector', [A.uid, B.uid], { midpointUid: M.uid }, undefined, 'perpendicular');
+    const code = exportTikZ(
+      [...points.map((p) => p.rec), M, pb],
+      resolverWith(points, [{ rec: M, x: 2, y: 0 }]),
+    );
+    expect(code).toContain('\\tkzDefLine[orthogonal=through M](A,B)');
+    expect(code).toMatch(/\\tkzGetPoint\{gdH\d+\}/);
+    expect(code).toMatch(/\\tkzDrawLine\(M,gdH\d+\)/);
+  });
+
+  it('chân đường cao (role altitude-foot) → projection onto cạnh', () => {
+    const { A, B, C, points } = triangle();
+    const sideBC = rec('segment', [B.uid, C.uid]);
+    const H = rec(
+      'intersection',
+      [A.uid, sideBC.uid],
+      { role: 'altitude-foot' },
+      'H',
+      'intersection',
+    );
+    const altSeg = rec('segment', [A.uid, H.uid], { role: 'altitude' });
+    const code = exportTikZ(
+      [...points.map((p) => p.rec), sideBC, H, altSeg],
+      // H = chân vuông góc từ A(0,0) xuống BC: (2,2)
+      resolverWith(points, [{ rec: H, x: 2, y: 2 }]),
+    );
+    expect(code).toContain('\\tkzDefPointBy[projection=onto B--C](A)');
+    expect(code).toContain('\\tkzGetPoint{H}');
+    expect(code).toContain('\\tkzDrawSegment(A,H)');
+  });
+
+  it('giao LL dùng InterLL (bỏ qua index); LC chọn First/Second theo index', () => {
+    const P = freePoint('P', 0, 0);
+    const Q = freePoint('Q', 4, 0);
+    const R = freePoint('R', 2, -3);
+    const S = freePoint('S', 2, 5);
+    const hLine = rec('segment', [P.uid, Q.uid]);
+    const vLine = rec('segment', [R.uid, S.uid]);
+    const I1 = rec('intersection', [hLine.uid, vLine.uid], { index: 0 }, 'I', 'intersection');
+    const O = freePoint('O', 0, 0);
+    const circ = rec('circle', [O.uid, Q.uid]); // tâm O r=4
+    const X1 = rec('intersection', [vLine.uid, circ.uid], { index: 0 }, 'X', 'intersection');
+    const X2 = rec('intersection', [vLine.uid, circ.uid], { index: 1 }, 'Y', 'intersection');
+    const pts = [P, Q, R, S, O];
+    const code = exportTikZ(
+      [...pts.map((p) => p.rec), hLine, vLine, I1, circ, X1, X2],
+      resolverWith(pts, [
+        { rec: I1, x: 2, y: 0 },
+        { rec: X1, x: 2, y: Math.sqrt(12) },
+        { rec: X2, x: 2, y: -Math.sqrt(12) },
+      ]),
+    );
+    expect(code).toContain('\\tkzInterLL');
+    expect(code).toMatch(/\\tkzInterLL[\s\S]*?\\tkzGetPoint\{I\}/);
+    expect(code).toContain('\\tkzInterLC');
+    expect(code).toContain('\\tkzGetFirstPoint{X}');
+    expect(code).toContain('\\tkzGetSecondPoint{Y}');
+  });
+
+  it('tiếp tuyến ngoài: GetPoints 2 tiếp điểm, index 0/1 chọn đúng nhánh', () => {
+    const { A, points } = triangle();
+    const O = freePoint('O', 0, 0);
+    const P = freePoint('P', 5, 1);
+    const circ = rec('circle', [O.uid, A.uid]);
+    const t0 = rec('tangent', [circ.uid, P.uid], { index: 0 }, undefined, 'tangentto');
+    const t1 = rec('tangent', [circ.uid, P.uid], { index: 1 }, undefined, 'tangentto');
+    const code = exportTikZ(
+      [...points.map((p) => p.rec), O.rec, P.rec, circ, t0, t1],
+      resolverOf([...points, O, P]),
+    );
+    expect(code).toMatch(/\\tkzDefLine\[tangent from=P\]\(O,A\)/);
+    expect(code).toMatch(/\\tkzGetPoints\{gdH\d+\}\{gdH\d+\}/);
+    const draws = code.match(/\\tkzDrawLine\(P,gdH\d+\)/g) ?? [];
+    expect(draws.length).toBe(2);
+    // hai nhánh phải dùng HAI helper khác nhau
+    expect(draws[0]).not.toBe(draws[1]);
+  });
+
+  it('tiếp tuyến tại điểm trên vòng: tangent at + DrawLine', () => {
+    const { points } = triangle();
+    const O = freePoint('O', 0, 0);
+    const G = freePoint('G', 2, 0);
+    const circ = rec('circle', [O.uid, G.uid]);
+    const tan = rec('tangent', [circ.uid, G.uid], {}, undefined, 'tangent');
+    const code = exportTikZ(
+      [...points.map((p) => p.rec), O.rec, G.rec, circ, tan],
+      resolverOf([...points, O, G]),
+    );
+    expect(code).toContain('\\tkzDefLine[tangent at=G](O)');
+    expect(code).toMatch(/\\tkzDrawLine\(G,gdH\d+\)/);
+  });
+
+  it('ngoại tiếp: DefCircle[circum] + First=tâm Second=đỉnh', () => {
+    const { A, B, C, points, resolver } = triangle();
+    const cc = rec('circle', [A.uid, B.uid, C.uid], {}, undefined, 'circumcircle');
+    const code = exportTikZ([...points.map((p) => p.rec), cc], resolver);
+    expect(code).toContain('\\tkzDefCircle[circum](A,B,C)');
+    expect(code).toContain('\\tkzGetFirstPoint{gdH1}');
+    expect(code).toContain('\\tkzGetSecondPoint{gdH2}');
+    expect(code).toContain('\\tkzDrawCircle(gdH1,gdH2)');
+  });
+
+  it('cung 3 điểm: helper tâm + thứ tự towards đi qua điểm giữa', () => {
+    // S=(2,0), M=(0,2), E=(-2,0) trên tròn tâm gốc — CCW từ S qua M tới E
+    const S = freePoint('S', 2, 0);
+    const M = freePoint('M', 0, 2);
+    const E = freePoint('E', -2, 0);
+    const arc = rec('arc', [S.uid, M.uid, E.uid], {}, undefined, 'circumcirclearc');
+    const code = exportTikZ([S.rec, M.rec, E.rec, arc], resolverOf([S, M, E]));
+    expect(code).toMatch(/\\tkzDefPoint\(0,0\)\{gdH1\}/);
+    expect(code).toContain('\\tkzDrawArc(gdH1,S)(E)');
+  });
+
+  it('đo độ dài/góc + tick chỉ xuất khi measurements bật', () => {
+    const { A, B, C, points, resolver } = triangle();
+    const seg = rec('segment', [A.uid, B.uid]);
+    const ang = rec('angle', [A.uid, B.uid, C.uid]);
+    const mLen = rec('measurement', [seg.uid], { kind: 'length' }, undefined, 'text');
+    const mAng = rec(
+      'measurement',
+      [ang.uid],
+      { kind: 'angle', armUids: [A.uid, B.uid, C.uid] },
+      undefined,
+      'text',
+    );
+    const tick = rec('tickmark', [seg.uid], { count: 2 }, undefined, 'curve');
+
+    const on = exportTikZ(
+      [...points.map((p) => p.rec), seg, ang, mLen, mAng, tick],
+      resolver,
+    );
+    expect(on).toContain('\\tkzLabelSegment[pos=.5,below](A,B){$4$}');
+    expect(on).toMatch(/\\tkzLabelAngle\[pos=.7\]\(A,B,C\)\{\$\d+(\.\d+)?\^\{\\circ\}\$\}/);
+    expect(on).toContain('\\tkzMarkSegments[mark=||,size=.3](A,B)');
+
+    const off = exportTikZ(
+      [...points.map((p) => p.rec), seg, ang, mLen, mAng, tick],
+      resolver,
+      { measurements: false },
+    );
+    expect(off).not.toContain('\\tkzLabelSegment');
+    expect(off).not.toContain('\\tkzLabelAngle');
+    expect(off).not.toContain('\\tkzMarkSegments');
+  });
+
+  it('văn bản tự do escape ký tự LaTeX', () => {
+    const { A, points, resolver } = triangle();
+    const tx = rec('text', [], { x: -2, y: -2, content: 'Diện tích a_b = 50%' }, undefined, 'text');
+    const code = exportTikZ([...points.map((p) => p.rec), A.rec, tx], resolver);
+    expect(code).toContain('\\node[anchor=west] at (-2,-2) {Diện tích a\\_b = 50\\%};');
+  });
+
+  it('điểm ẩn: không DrawPoints nhưng vẫn định nghĩa nếu bị tham chiếu', () => {
+    const { A, points } = triangle();
+    const hidden = freePoint('H9', 9, 9);
+    hidden.rec.params.style = { visible: false };
+    const seg = rec('segment', [hidden.uid, A.uid]);
+    const code = exportTikZ(
+      [...points.map((p) => p.rec), hidden.rec, seg],
+      resolverOf([...points, hidden]),
+    );
+    expect(code).toContain('\\tkzDefPoint(9,9){H9}');
+    expect(code).not.toMatch(/\\tkzDrawPoints\([^)]*H9/);
+    expect(code).toContain('\\tkzDrawSegment(H9,A)');
+  });
+
+  it('comments bật/tắt khối % --- theo TYPE_LABELS_VI', () => {
+    const { A, B, points, resolver } = triangle();
+    const seg = rec('segment', [A.uid, B.uid]);
+    const withComments = exportTikZ(
+      [...points.map((p) => p.rec), seg],
+      resolver,
+    );
+    expect(withComments).toContain('% --- Điểm A');
+    expect(withComments).toContain('% --- Đoạn thẳng');
+    const noComments = exportTikZ(
+      [...points.map((p) => p.rec), seg],
+      resolver,
+      { comments: false },
+    );
+    expect(noComments).not.toContain('% ---');
+  });
+
+  it('lỗi thân thiện: records rỗng / thiếu cha', () => {
+    const { resolver } = triangle();
+    expect(() => exportTikZ([], resolver)).toThrow(TikZExportError);
+    const orphan = rec('segment', ['u-khong-ton-tai', 'x']);
+    expect(() =>
+      exportTikZ([orphan], resolver),
+    ).toThrow(TikZExportError);
+  });
+
+  it('coordinate mode chưa có ở B1', () => {
+    const { points, resolver } = triangle();
+    expect(() =>
+      exportTikZ(points.map((p) => p.rec), resolver, { mode: 'coordinate' }),
+    ).toThrow(/B2/);
+  });
+});

@@ -1,6 +1,6 @@
 # PLAN GĐ4 — GeoDraw v2: TikZ exporter v2 + Preview
 
-> **Trạng thái:** 🔨 Đang triển khai — **B0 ✅** · B1→B5 kế tiếp.
+> **Trạng thái:** 🔨 Đang triển khai — **B0 ✅ · B1 ✅** · B2→B5 kế tiếp.
 >
 > Phạm vi (theo `PLAN.md` §5): mappings 2 chế độ **macro/coordinate**; panel mã TikZ; golden-file tests (~15 hình mẫu); preview TikZJax.
 >
@@ -124,15 +124,20 @@ const DEFAULT_OPTIONS: ExportOptions = { mode:'macro', standalone:true, comments
 
 **Kết quả:** mọi macro trong bảng mappings đã compile sạch; preview API nhúng đã rõ.
 
-### B1 — Engine exporter lõi (macro mode)
-**File:** `src/tikz/types.ts` (mới), `src/tikz/names.ts` (mới), `src/tikz/exporter.ts` (mới), unit test.
+### B1 — Engine exporter lõi (macro mode) ✅
+**File:** `src/tikz/types.ts`, `names.ts`, `format.ts`, `context.ts`, `macro-repr.ts`, `macro.ts`, `exporter.ts` (mới — tách nhỏ cho dễ đọc), unit tests `tikz-utils.test.ts` + `exporter.test.ts`.
 
-- [ ] types.ts: `ExportOptions`, `PointResolver`, defaults; names.ts: escape LaTeX (\ % $ # _ { } ~ ^), pool helper, resolve tên cha đệ quy
-- [ ] exporter.ts: buildContext + phase DEF/DRAW/WRAP theo §2.1; đủ 19 elType macro-mode; style mapping (hex→xcolor/RGB, dash, width preset, fill opacity, visible)
-- [ ] `src/tikz/exporter.test.ts`: escape, helper-pool tránh trùng, thứ tự cha-con, format số, vài mapping đơn giản
-- [ ] Expose `exportTikZ` qua module; chưa đụng UI
+- [x] types.ts: `ExportOptions`/`PointResolver`/`TikZExportError`; scale NHÂN TRỰC TIẾP vào tọa độ (né bug bán kính không chịu [scale=] của TikZ)
+- [x] names.ts: escape LaTeX qua placeholder (backslash phải xử lý cuối), HelperNamePool tránh trùng tên user
+- [x] format.ts: fmtTikZNumber chuẩn hóa 4 chữ số bỏ trailing-zero (chống giòn golden); labelPosWord heuristic 8 hướng theo vector trọng tâm
+- [x] context.ts: buildCtx/wrapOutput (standalone macro=T5+tkz-euclide, coordinate=T5 thôi) + styleColorName (\definecolor cho hex ngoài theme)
+- [x] macro-repr.ts: linePairOf đệ quy phát helper def (orthogonal/parallel/bisector/tangent-at/tangent-from theo index) + circleReprOf (circum → DefCircle[circum]+First tâm/Second đỉnh#1)
+- [x] macro.ts: emitMacroRecord đủ elType — altitude-foot→projection · LL→InterLL · LC→InterLC First/Second theo index · CC→fallback tọa độ có comment · cung = helper tâm + towards-form chọn thứ tự đi qua điểm giữa (arcRangeOf) · đo/tick gated measurements · text escape
+- [x] finishMacro: \tkzDrawPoints gộp + \tkzLabelPoint heuristic
+- [x] Unit tests 22 case mới (tổng kho 62/62): mapping từng nhóm + lỗi thân thiện + scale + comments on/off
+- [x] 2 quyết định kèm theo: text vị trí lấy params.x/y (move luôn sync params — resolver chỉ phục vụ ĐIỂM); polygon/angle chỉ fill khi style ghi rõ (mặc định xuất nét)
 
-**Kết quả mong đợi:** tsc/eslint/vitest sạch.
+**Kết quả:** tsc/eslint/vitest 62/build sạch. Coordinate mode đang throw "sẽ có ở B2".
 
 ### B2 — Coordinate mode + golden-file tests
 **File:** mở rộng `exporter.ts`; `tests/tikz/fixtures/*.json` + `tests/tikz/golden/*.tex`.

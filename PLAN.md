@@ -140,7 +140,7 @@ Ghi chú kỹ thuật GĐ3 (chi tiết đầy đủ trong `planGD3.md`):
 - Plan chi tiết: **`planGD4.md`** (exporter hàm thuần records+resolver · preview chỉ coordinate-mode do TikZJax không bundle tkz-euclide · panel phải)
 - `mappings.ts` 2 chế độ macro/coordinate; options panel; golden-file tests (~15 hình mẫu × 2 mode)
 - Tích hợp TikZJax preview (lazy-load CDN, cache, error state)
-- **Tiến độ:** B0 (spike compile) đang làm
+- **Tiến độ:** B0 (spike compile) ✅ · B1 (exporter macro lõi) ✅ → B2 coordinate + golden tests
 - **Nghiệm thu:** mã macro Overleaf/pdflatex compile sạch lần đầu; preview coordinate-mode đúng hình.
 
 ### GĐ5 — Polish/QA ⬜
