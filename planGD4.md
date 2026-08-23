@@ -1,6 +1,6 @@
 # PLAN GĐ4 — GeoDraw v2: TikZ exporter v2 + Preview
 
-> **Trạng thái:** 🔨 Đang triển khai — theo thứ tự B0→B5.
+> **Trạng thái:** 🔨 Đang triển khai — **B0 ✅** · B1→B5 kế tiếp.
 >
 > Phạm vi (theo `PLAN.md` §5): mappings 2 chế độ **macro/coordinate**; panel mã TikZ; golden-file tests (~15 hình mẫu); preview TikZJax.
 >
@@ -56,34 +56,40 @@ exportTikZ(records, resolver, options)
 - Coordinate mode KHÔNG dùng tkz macro: mọi hình học tính số ngay trong exporter (tâm bán kính cung/tròn ngoại tiếp từ resolver — tái dùng `src/geometry/math.ts`).
 - Số format chuẩn hóa 1 nơi: `fmtNumber(n)` (làm tròn 4 chữ số thập phân, bỏ trailing zero) — chống giòn golden test.
 
-### 2.2 Bảng mappings (draft — CHỐT SAU B0 SPIKE, tick ✅ khi compile qua)
+### 2.2 Bảng mappings — ✅ ĐÃ CHỐT sau B0 spike (compile sạch trên tkz-euclide 5.13c / MiKTeX 26.2)
 
-| elType (jxgType) | Macro mode | Coordinate mode |
+| elType (jxgType) | Macro mode (✅ đã compile) | Coordinate mode |
 |---|---|---|
-| point | `\tkzDefPoint(x,y){A}` | `\coordinate (A) at (x,y);` + `\fill (A) circle (1.5pt)` + label |
+| point | `\tkzDefPoint(x,y){A}` | `\coordinate (A) at (x,y);` + `\fill` + label |
 | glider | `\tkzDefPoint(x,y){P}` + comment `% trên <cha>` | như point |
-| intersection (LL) | `\tkzInterLL(A,B)(C,D)\tkzGetPoints{I}{gdH1}` chọn theo index ⚠️ spike `\tkzGetFirstPoint` | tính số |
-| intersection (LC) | `\tkzInterLC(A,B)(O,P)\tkzGetPoints{…}{…}` ⚠️ spike nhánh/index | tính số |
-| intersection (CC) | fallback `\tkzDefPoint(x,y){I} % giao 2 đường tròn` | tính số |
+| intersection LL | `\tkzInterLL(A,B)(C,D)\tkzGetPoint{I}` — **1 điểm duy nhất, không cần index** | tính số |
+| intersection LC | `\tkzInterLC(A,B)(O,P)` + index 0→`\tkzGetFirstPoint{X}` / 1→`\tkzGetSecondPoint{Y}` | tính số |
+| intersection CC | fallback `\tkzDefPoint(x,y){I} % giao 2 đường tròn` | tính số |
 | segment | `\tkzDrawSegment(A,B)` | `\draw (A) -- (B);` |
-| line | `\tkzDrawLine(A,B)` | `\draw ($(A)!s!…$) -- …;` (calc) |
-| ray | `\tkzDrawLine[add=0 and 1](A,B)` ⚠️ spike đơn vị add | `\draw (A) -- ($(A)!2!(B)$);` |
+| line | `\tkzDrawLine(A,B)` | `\draw` qua calc extend |
+| ray | `\tkzDrawLine[add=0 and 1](A,B)` | `\draw (A) -- ($(A)!2!(B)$);` |
 | circle (circle) | `\tkzDrawCircle(O,A)` | `\draw (O) circle[radius=r];` |
-| circle (circumcircle) | `\tkzDefCircle[circum](A,B,C)\tkzGetPoints{gdH}{gdH'}\tkzDrawCircle(gdH,gdH')` ⚠️ spike | tính tâm+bán kính |
-| arc (circumcirclearc) | ⚠️ SPIKE các form `\tkzDrawArc`; dự phòng: tâm+góc tính số → `\tkzDrawArc[R]`/raw tikz arc | `\draw (S) arc[start angle,end angle,radius];` |
-| polygon | `\tkzDrawPolygon[fill opts](A,B,C)` | `\draw[fill] (A)--(B)--cycle;` |
-| angle | `\tkzMarkAngle[size=..](A,B,C)` (+fill) | arc nhỏ tính số tại đỉnh |
-| text | `\node[anchor=south west] at (x,y) {content};` | như macro |
+| circle (circumcircle) | `\tkzDefCircle[circum](A,B,C)` + `\tkzGetFirstPoint{U}` (**tâm**) + `\tkzGetSecondPoint{V}` (**đỉnh #1 — thuộc vòng**) + `\tkzDrawCircle(U,V)` | tính tâm+bán kính |
+| arc (circumcirclearc) | helper tâm `\tkzDefPoint(cx,cy){gdH}` + `\tkzDrawArc(gdH,S)(E)` (form *towards* — kết thúc ĐÚNG tại hướng end); exporter chọn thứ tự `(S,E)`/`(E,S)` sao cho cung đi qua M | `\draw (S) arc[...]` tính góc số |
+| polygon | `\tkzDrawPolygon[fill opts](A,B,C)` | `\draw[fill] …--cycle;` |
+| angle | `\tkzMarkAngle[size=.6,fill=…](A,B,C)` | arc nhỏ tại đỉnh |
+| text | `\node[anchor=south west] at (x,y) {content};` — tiếng Việt OK nhờ `\usepackage[T5]{fontenc}` | như macro |
 | midpoint | `\tkzDefMidPoint(A,B)\tkzGetPoint{M}` + draw point | tính số |
-| perpendicular | `\tkzDefLine[orthogonal=through P](A,B)\tkzGetPoint{gdH}\tkzDrawLine(P,gdH)` ⚠️ spike key | tính số |
-| perpbisector | `\tkzDefMidPoint` + orthogonal qua midpoint | tính số |
-| parallel | `\tkzDefLine[parallel=through P](A,B)\tkzGetPoint{gdH}\tkzDrawLine(P,gdH)` ✅ skill | tính số |
-| bisector | `\tkzDefLine[bisector](A,B,C)\tkzGetPoint{Z}\tkzDrawLine[add=0 and 2](B,Z)` ✅ skill | tính số |
-| tangent (trên vòng) | `\tkzDefLine[tangent at=P](O)\tkzGetPoint{T}\tkzDrawLine(P,T)` ⚠️ spike | tính số |
-| tangent (ngoài, idx i) | `\tkzDefLine[tangent from=P](O,A)\tkzGetPoints{T1}{T2}\tkzDrawLine(P,Ti)` ⚠️ spike | tính số |
-| measurement length | `\tkzLabelSegment[pos=.5](A,B){$v$}` | node tại trung điểm |
-| measurement angle | `\tkzLabelAngle[pos=.6](A,B,C){$v^\circ$}` | node trong cung |
-| tickmark | `\tkzMarkSegments[mark=\|\|\|,size=.4](A,B)` | nét nhỏ vuông góc tính số |
+| perpendicular | `\tkzDefLine[orthogonal=through P](A,B)\tkzGetPoint{W}\tkzDrawLine(P,W)` | tính số |
+| perpbisector | `\tkzDefMidPoint(A,B)\tkzGetPoint{M}` + orthogonal=through M | tính số |
+| parallel | `\tkzDefLine[parallel=through C](A,B)\tkzGetPoint{Q}\tkzDrawLine(C,Q)` | tính số |
+| bisector | `\tkzDefLine[bisector](C,A,B)\tkzGetPoint{Z}\tkzDrawLine[add=0 and 2](A,Z)` | tính số |
+| tangent trên vòng | `\tkzDefLine[tangent at=P](O)\tkzGetPoint{T}\tkzDrawLine[add=0 and 1](P,T)` | tính số |
+| tangent ngoài idx i | `\tkzDefLine[tangent from=E](O,A)\tkzGetPoints{T1}{T2}\tkzDrawLine(E,Ti)` | tính số |
+| measurement length | `\tkzLabelSegment[below,pos=.5](B,C){$v$}` | node tại trung điểm |
+| measurement angle | `\tkzLabelAngle[pos=.9](C,B,A){$\beta$}` | node trong cung |
+| tickmark | `\tkzMarkSegments[mark=\|\|\|,size=.3](A,B)` (mark=`\|`,`\|\|`,`\|\|\|`) | nét vuông góc tính số |
+
+Ghi chú B0 (nguồn: `tests/tikz-spike/spike-{verified,risky2}.tex` compile EXIT=0):
+- `\tkzGetPoints{X}{Y}` chỉ dùng được khi macro đặt **cả** First+Second (InterLC, tangent-from); InterLL/tangent-at/circum-GetPoint dùng getter 1 điểm.
+- `\tkzDefCircle[circum]`: First=tâm, Second=là **đỉnh thứ nhất** truyền vào (luôn thuộc đường tròn) → không cần helper biên.
+- Arc KHÔNG có macro 3-điểm-trực-tiếp → dùng helper tâm (exporter tính số từ tọa độ) + form towards.
+- TikZJax spike (`run-spike-tikzjax.mjs`): CDN `@rod2ik/tikzjax@1.5.2/dist/{fonts.min.css,tikzjax.min.js}`, load order config→css→js, `<script type="text/tikz">` bị thay bằng `<span class="tikzjax-wrapper"><svg class="tikzjax tikz">`; chạy được cả từ `file://`.
 
 ### 2.3 Options model
 
@@ -107,14 +113,16 @@ const DEFAULT_OPTIONS: ExportOptions = { mode:'macro', standalone:true, comments
 
 ## 3. Các bước triển khai
 
-### B0 — Spike compile & chốt bảng mappings 🔨
-**File:** `tests/tikz-spike/spike-macros.tex`, `tests/tikz-spike/spike-tikzjax.html`.
+### B0 — Spike compile & chốt bảng mappings ✅
+**File:** `tests/tikz-spike/spike-verified.tex`, `spike-risky2.tex`, `spike-tikzjax.html`, `run-spike-tikzjax.mjs`.
 
-- [ ] `.tex` chứa TOÀN BỘ macro draft §2.2 dựng 1 hình tổng hợp (tam giác + cao/trung trực/phân giác/song song/vuông góc + tròn ngoại tiếp + cung 3P + 2 trường hợp tiếp tuyến + tick + đo + text) → `pdflatex -interaction=nonstopmode`
-- [ ] HTML tĩnh nhúng TikZJax CDN biên dịch đoạn pure-TikZ coordinate qua Playwright (chờ SVG output) → chốt API nhúng (script tag / event / shadow DOM)
-- [ ] Tick ✅ từng dòng bảng §2.2; ghi chú sửa đổi cú pháp phát hiện được
+- [x] `.tex` nhóm chắc chắn (điểm/đoạn/đa giác/midpoint/projection/bisector/parallel/mark/label/tick/T5 tiếng Việt) → pdflatex EXIT=0
+- [x] `.tex` nhóm rủi ro v2 (sau khi đối chiếu source tkz-euclide 5.13c cài local): InterLL GetPoint · InterLC First/Second · tangent at/from · orthogonal=through · circum First=tâm/Second=đỉnh#1 · arc towards-form + helper tâm → EXIT=0, 0 lỗi
+- [x] v1 `spike-risky.tex` bỏ (3 macro đoán sai getter — bài học ghi ở §2.2)
+- [x] TikZJax spike qua Playwright: CDN 1.5.2 biên dịch pure-TikZ thành SVG OK
+- [x] Bảng §2.2 chốt 100%, không còn mục ⚠️
 
-**Xong khi:** pdflatex compile sạch spike .tex; Playwright thấy SVG của TikZJax.
+**Kết quả:** mọi macro trong bảng mappings đã compile sạch; preview API nhúng đã rõ.
 
 ### B1 — Engine exporter lõi (macro mode)
 **File:** `src/tikz/types.ts` (mới), `src/tikz/names.ts` (mới), `src/tikz/exporter.ts` (mới), unit test.
@@ -190,7 +198,7 @@ const DEFAULT_OPTIONS: ExportOptions = { mode:'macro', standalone:true, comments
 
 | Rủi ro | Biện pháp |
 |---|---|
-| Macro cung 3P chưa xác minh | B0 spike trước khi viết engine; fallback tính tâm+góc từ tọa độ |
+| Macro cung 3P không có trực tiếp | ✅ Đã chốt B0: helper tâm (tính số) + `\tkzDrawArc(center,start)(end)` towards-form |
 | Cú pháp tkz đổi giữa các version (như tangent v3→v5) | Pin version trong preamble sinh ra; golden chốt output; ghi rõ version đã test (tkz-euclide 5.13c / MiKTeX 26.2) |
 | TikZJax nặng/GPL/offline | Không bundle, lazy-load CDN khi bấm Biên dịch; exporter hoàn toàn độc lập preview |
 | Tên user chứa ký tự LaTeX / đụng pool phụ | Escape tập trung ở names.ts; helper pool kiểm tra usedNames |
