@@ -1,12 +1,28 @@
 import JXG from 'jsxgraph';
+import type { Vec2 } from '../geometry/math';
 import type { GeoBoard } from './board';
-import { ConstructionLog } from './construction-log';
+import { HistoryManager } from './history';
 import { NameRegistry } from './naming';
-import type { CreationRecord, GeoElementType, ManagedElement } from './types';
+import type {
+  CreationRecord,
+  GeoElementType,
+  HistoryOp,
+  ManagedElement,
+} from './types';
 import { formatNumber } from '../utils/math';
 
 /** elType lấy tên từ NameRegistry khi tạo — phải trả tên lại khi xóa. */
 const NAMED_POINT_TYPES: GeoElementType[] = ['point', 'glider', 'intersection', 'midpoint'];
+
+/** Vị trí draggable đồng bộ vào params để save/load tái tạo đúng. */
+const POSITIONED_TYPES: GeoElementType[] = ['point', 'glider', 'text'];
+
+const HELPER_ATTRS = {
+  visible: false,
+  fixed: true,
+  name: '',
+  highlight: false,
+} as const;
 
 const TICK_SPACING = 0.12;
 const TICK_HALF_LEN = 0.09;
@@ -83,19 +99,32 @@ const CURVE_ATTRS = {
 type Listener<T> = (payload: T) => void;
 
 /**
+ * Options ép lại uid/tên khi dựng lại phần tử từ record (replay/save-load).
+ * `reuse` cho phép manage() dùng lại chính record của op thay vì tạo mới.
+ */
+interface CreateOpts {
+  uid?: string;
+  name?: string;
+  reuse?: CreationRecord;
+}
+
+/**
  * Lớp duy nhất được phép tạo/xóa phần tử hình học.
- * Mọi phép tạo đi qua đây đều: áp theme, cấp tên nhãn, ghi construction log.
+ * Mọi phép tạo đi qua đây đều: áp theme, cấp tên nhãn, ghi history op.
+ * Undo/redo = dịch cursor trong HistoryManager rồi rebuildFromHistory().
  */
 export class GeometryFactory {
   private managed = new Map<string, ManagedElement>();
   private ghosts = new Set<JXG.GeometryElement>();
   private interactive = true;
+  /** false khi đang replay/load — mọi thao tác vẫn chạy nhưng không push op. */
+  private recording = true;
   private createdListeners = new Set<Listener<ManagedElement>>();
   private removedListeners = new Set<Listener<string>>();
 
   constructor(
     private readonly board: GeoBoard,
-    private readonly log: ConstructionLog,
+    private readonly history: HistoryManager,
     private readonly names: NameRegistry,
   ) {}
 
@@ -107,12 +136,31 @@ export class GeometryFactory {
     return this.interactive;
   }
 
+  setLogging(enabled: boolean): void {
+    this.recording = enabled;
+  }
+
   private createEl<T extends JXG.GeometryElement>(
     jxgType: string,
     parents: unknown[],
     attrs: Record<string, unknown> = {},
   ): T {
     return this.jxgBoard.create(jxgType, parents as never, attrs as never) as T;
+  }
+
+  /** Gộp uid/name ép buộc vào attributes khi dựng lại từ record. */
+  private attrs(opts: CreateOpts | undefined, base: Record<string, unknown>): Record<string, unknown> {
+    const merged = { ...base };
+    if (opts?.uid) merged.id = opts.uid;
+    if (opts?.name && !('name' in base)) merged.name = opts.name;
+    return merged;
+  }
+
+  /** Tên cụ thể cho lần dựng lại; undefined → caller tự cấp từ pool. */
+  private prepareName(opts?: CreateOpts): string | undefined {
+    if (opts?.name === undefined) return undefined;
+    this.names.takeSpecific(opts.name);
+    return opts.name;
   }
 
   getElementById(id: string): JXG.GeometryElement | undefined {
@@ -141,228 +189,338 @@ export class GeometryFactory {
     return this.ghosts.has(el);
   }
 
-  createFreePoint(x: number, y: number): JXG.Point {
-    const name = this.names.take();
-    const el = this.createEl<JXG.Point>('point', [x, y], {
-      ...POINT_ATTRS,
-      name,
-      fixed: !this.interactive,
-      snapToGrid: this.board.isSnapEnabled,
-    });
-    return this.manage(el, 'point', 'point', [], { x, y }) as JXG.Point;
+  createFreePoint(x: number, y: number, opts?: CreateOpts): JXG.Point {
+    const name = this.prepareName(opts) ?? this.names.take();
+    const el = this.createEl<JXG.Point>(
+      'point',
+      [x, y],
+      this.attrs(opts, {
+        ...POINT_ATTRS,
+        name,
+        fixed: !this.interactive,
+        snapToGrid: this.board.isSnapEnabled,
+      }),
+    );
+    return this.manage(el, 'point', 'point', [], { x, y }, opts?.reuse) as JXG.Point;
   }
 
-  createGlider(x: number, y: number, onEl: JXG.GeometryElement): JXG.Point {
-    const name = this.names.take();
-    const el = this.jxgBoard.create('glider', [x, y, onEl], {
-      ...POINT_ATTRS,
-      name,
-      snapToGrid: false,
-      fixed: !this.interactive,
-    }) as JXG.Point;
-    return this.manage(el, 'glider', 'glider', [onEl.id], {}) as JXG.Point;
+  createGlider(x: number, y: number, onEl: JXG.GeometryElement, opts?: CreateOpts): JXG.Point {
+    const name = this.prepareName(opts) ?? this.names.take();
+    const el = this.jxgBoard.create(
+      'glider',
+      [x, y, onEl],
+      this.attrs(opts, {
+        ...POINT_ATTRS,
+        name,
+        snapToGrid: false,
+        fixed: !this.interactive,
+      }),
+    ) as JXG.Point;
+    return this.manage(el, 'glider', 'glider', [onEl.id], { x, y }, opts?.reuse) as JXG.Point;
   }
 
-  createIntersection(a: JXG.GeometryElement, b: JXG.GeometryElement, index: number): JXG.Point {
-    const name = this.names.take();
-    const el = this.jxgBoard.create('intersection', [a, b, index], {
-      ...POINT_ATTRS,
-      name,
-      size: 2,
-      fixed: !this.interactive,
-    }) as JXG.Point;
-    return this.manage(el, 'intersection', 'intersection', [a.id, b.id], { index }) as JXG.Point;
+  createIntersection(
+    a: JXG.GeometryElement,
+    b: JXG.GeometryElement,
+    index: number,
+    opts?: CreateOpts,
+  ): JXG.Point {
+    const name = this.prepareName(opts) ?? this.names.take();
+    const el = this.jxgBoard.create(
+      'intersection',
+      [a, b, index],
+      this.attrs(opts, {
+        ...POINT_ATTRS,
+        name,
+        size: 2,
+        fixed: !this.interactive,
+      }),
+    ) as JXG.Point;
+    return this.manage(
+      el,
+      'intersection',
+      'intersection',
+      [a.id, b.id],
+      { index },
+      opts?.reuse,
+    ) as JXG.Point;
   }
 
-  createSegment(p1: JXG.Point, p2: JXG.Point): JXG.Line {
-    const el = this.jxgBoard.create('segment', [p1, p2], {
-      ...CURVE_ATTRS,
-      fixed: !this.interactive,
-    }) as JXG.Line;
-    return this.manage(el, 'segment', 'segment', [p1.id, p2.id], {}) as JXG.Line;
+  createSegment(p1: JXG.Point, p2: JXG.Point, opts?: CreateOpts): JXG.Line {
+    const el = this.createEl<JXG.Line>(
+      'segment',
+      [p1, p2],
+      this.attrs(opts, { ...CURVE_ATTRS, fixed: !this.interactive }),
+    );
+    return this.manage(el, 'segment', 'segment', [p1.id, p2.id], {}, opts?.reuse) as JXG.Line;
   }
 
-  createLine(p1: JXG.Point, p2: JXG.Point): JXG.Line {
-    const el = this.jxgBoard.create('line', [p1, p2], {
-      ...CURVE_ATTRS,
-      strokeWidth: 1.5,
-      dash: 0,
-      fixed: !this.interactive,
-    }) as JXG.Line;
-    return this.manage(el, 'line', 'line', [p1.id, p2.id], {}) as JXG.Line;
+  createLine(p1: JXG.Point, p2: JXG.Point, opts?: CreateOpts): JXG.Line {
+    const el = this.createEl<JXG.Line>(
+      'line',
+      [p1, p2],
+      this.attrs(opts, {
+        ...CURVE_ATTRS,
+        strokeWidth: 1.5,
+        dash: 0,
+        fixed: !this.interactive,
+      }),
+    );
+    return this.manage(el, 'line', 'line', [p1.id, p2.id], {}, opts?.reuse) as JXG.Line;
   }
 
-  createRay(p1: JXG.Point, p2: JXG.Point): JXG.Line {
-    const el = this.jxgBoard.create('ray', [p1, p2], {
-      ...CURVE_ATTRS,
-      strokeWidth: 1.5,
-      fixed: !this.interactive,
-    }) as JXG.Line;
-    return this.manage(el, 'ray', 'ray', [p1.id, p2.id], {}) as JXG.Line;
+  createRay(p1: JXG.Point, p2: JXG.Point, opts?: CreateOpts): JXG.Line {
+    const el = this.createEl<JXG.Line>(
+      'ray',
+      [p1, p2],
+      this.attrs(opts, { ...CURVE_ATTRS, strokeWidth: 1.5, fixed: !this.interactive }),
+    );
+    return this.manage(el, 'ray', 'ray', [p1.id, p2.id], {}, opts?.reuse) as JXG.Line;
   }
 
-  createCircleCenterPoint(center: JXG.Point, boundary: JXG.Point): JXG.Circle {
-    const el = this.jxgBoard.create('circle', [center, boundary], {
-      ...CURVE_ATTRS,
-      fixed: !this.interactive,
-    }) as JXG.Circle;
-    return this.manage(el, 'circle', 'circle', [center.id, boundary.id], {}) as JXG.Circle;
+  createCircleCenterPoint(center: JXG.Point, boundary: JXG.Point, opts?: CreateOpts): JXG.Circle {
+    const el = this.createEl<JXG.Circle>(
+      'circle',
+      [center, boundary],
+      this.attrs(opts, { ...CURVE_ATTRS, fixed: !this.interactive }),
+    );
+    return this.manage(
+      el,
+      'circle',
+      'circle',
+      [center.id, boundary.id],
+      {},
+      opts?.reuse,
+    ) as JXG.Circle;
   }
 
-  createCircumcircle(p1: JXG.Point, p2: JXG.Point, p3: JXG.Point): JXG.Circle {
-    const el = this.jxgBoard.create('circle', [p1, p2, p3], {
-      ...CURVE_ATTRS,
-      fixed: !this.interactive,
-    }) as JXG.Circle;
-    return this.manage(el, 'circle', 'circumcircle', [p1.id, p2.id, p3.id], {}) as JXG.Circle;
+  createCircumcircle(p1: JXG.Point, p2: JXG.Point, p3: JXG.Point, opts?: CreateOpts): JXG.Circle {
+    const el = this.createEl<JXG.Circle>(
+      'circle',
+      [p1, p2, p3],
+      this.attrs(opts, { ...CURVE_ATTRS, fixed: !this.interactive }),
+    );
+    return this.manage(
+      el,
+      'circle',
+      'circumcircle',
+      [p1.id, p2.id, p3.id],
+      {},
+      opts?.reuse,
+    ) as JXG.Circle;
   }
 
-  createArcThroughPoints(start: JXG.Point, through: JXG.Point, end: JXG.Point): JXG.Arc {
-    const el = this.jxgBoard.create('circumcirclearc', [start, through, end], {
-      ...CURVE_ATTRS,
-      useDirection: true,
-      fixed: !this.interactive,
-    }) as JXG.Arc;
+  createArcThroughPoints(
+    start: JXG.Point,
+    through: JXG.Point,
+    end: JXG.Point,
+    opts?: CreateOpts,
+  ): JXG.Arc {
+    const el = this.createEl<JXG.Arc>(
+      'circumcirclearc',
+      [start, through, end],
+      this.attrs(opts, { ...CURVE_ATTRS, useDirection: true, fixed: !this.interactive }),
+    );
     return this.manage(
       el,
       'arc',
       'circumcirclearc',
       [start.id, through.id, end.id],
       {},
+      opts?.reuse,
     ) as JXG.Arc;
   }
 
-  createPolygon(points: JXG.Point[]): JXG.Polygon {
-    const el = this.jxgBoard.create('polygon', points, {
-      fillColor: THEME.fillBlue,
-      fillOpacity: 0.12,
-      highlightFillOpacity: 0.25,
-      borders: { ...CURVE_ATTRS },
-      name: '',
-      withLabel: false,
-      fixed: !this.interactive,
-    }) as JXG.Polygon;
-    return this.manage(el, 'polygon', 'polygon', points.map((p) => p.id), {}) as JXG.Polygon;
+  createPolygon(points: JXG.Point[], opts?: CreateOpts): JXG.Polygon {
+    const el = this.jxgBoard.create(
+      'polygon',
+      points,
+      this.attrs(opts, {
+        fillColor: THEME.fillBlue,
+        fillOpacity: 0.12,
+        highlightFillOpacity: 0.25,
+        borders: { ...CURVE_ATTRS },
+        name: '',
+        withLabel: false,
+        fixed: !this.interactive,
+      }),
+    ) as JXG.Polygon;
+    return this.manage(
+      el,
+      'polygon',
+      'polygon',
+      points.map((p) => p.id),
+      {},
+      opts?.reuse,
+    ) as JXG.Polygon;
   }
 
-  createAngle(armStart: JXG.Point, vertex: JXG.Point, armEnd: JXG.Point): JXG.Angle {
-    const el = this.jxgBoard.create('angle', [armStart, vertex, armEnd], {
-      radius: 'auto',
-      name: '',
-      strokeColor: THEME.primary,
-      strokeWidth: 1.5,
-      fillColor: THEME.primary,
-      fillOpacity: 0.18,
-      withLabel: false,
-      fixed: !this.interactive,
-    }) as JXG.Angle;
+  createAngle(armStart: JXG.Point, vertex: JXG.Point, armEnd: JXG.Point, opts?: CreateOpts): JXG.Angle {
+    const el = this.jxgBoard.create(
+      'angle',
+      [armStart, vertex, armEnd],
+      this.attrs(opts, {
+        radius: 'auto',
+        name: '',
+        strokeColor: THEME.primary,
+        strokeWidth: 1.5,
+        fillColor: THEME.primary,
+        fillOpacity: 0.18,
+        withLabel: false,
+        fixed: !this.interactive,
+      }),
+    ) as JXG.Angle;
     return this.manage(
       el,
       'angle',
       'angle',
       [armStart.id, vertex.id, armEnd.id],
       {},
+      opts?.reuse,
     ) as JXG.Angle;
   }
 
-  createText(x: number, y: number, content: string): JXG.Text {
-    const el = this.jxgBoard.create('text', [x, y, content], {
-      fontSize: 14,
-      strokeColor: THEME.ink,
-      anchorX: 'left',
-      anchorY: 'middle',
-      highlightStrokeColor: THEME.selection,
-      fixed: !this.interactive,
-    }) as JXG.Text;
-    return this.manage(el, 'text', 'text', [], { content }) as JXG.Text;
+  createText(x: number, y: number, content: string, opts?: CreateOpts): JXG.Text {
+    const el = this.createEl<JXG.Text>(
+      'text',
+      [x, y, content],
+      this.attrs(opts, {
+        fontSize: 14,
+        strokeColor: THEME.ink,
+        anchorX: 'left',
+        anchorY: 'middle',
+        highlightStrokeColor: THEME.selection,
+        fixed: !this.interactive,
+      }),
+    );
+    return this.manage(el, 'text', 'text', [], { x, y, content }, opts?.reuse) as JXG.Text;
   }
 
   // --- GĐ2: phép dựng ---
 
-  createMidpoint(a: JXG.Point, b: JXG.Point): JXG.Point {
-    const name = this.names.take();
-    const el = this.createEl<JXG.Point>('midpoint', [a, b], {
-      ...POINT_ATTRS,
-      name,
-      fixed: !this.interactive,
-    });
-    return this.manage(el, 'midpoint', 'midpoint', [a.id, b.id], {}) as JXG.Point;
+  createMidpoint(a: JXG.Point, b: JXG.Point, opts?: CreateOpts): JXG.Point {
+    const name = this.prepareName(opts) ?? this.names.take();
+    const el = this.createEl<JXG.Point>(
+      'midpoint',
+      [a, b],
+      this.attrs(opts, { ...POINT_ATTRS, name, fixed: !this.interactive }),
+    );
+    return this.manage(el, 'midpoint', 'midpoint', [a.id, b.id], {}, opts?.reuse) as JXG.Point;
   }
 
   createPerpBisector(a: JXG.Point, b: JXG.Point): { midpoint: JXG.Point; line: JXG.Line } {
     const midpoint = this.createMidpoint(a, b);
-    const helper = this.jxgBoard.create('line', [a, b], {
-      visible: false,
-      fixed: true,
-      name: '',
-      highlight: false,
-    }) as JXG.Line;
-    const el = this.createEl<JXG.Line>('perpendicular', [helper, midpoint], {
-      ...CURVE_ATTRS,
-      strokeWidth: 1.5,
-      fixed: !this.interactive,
-    });
-    const line = this.manage(el, 'perpbisector', 'perpendicular', [a.id, b.id], {}) as JXG.Line;
+    const line = this.buildPerpBisectorLine(a, b, midpoint);
     return { midpoint, line };
   }
 
-  createPerpendicular(line: JXG.Line, point: JXG.Point): JXG.Line {
-    const el = this.createEl<JXG.Line>('perpendicular', [line, point], {
-      ...CURVE_ATTRS,
-      strokeWidth: 1.5,
-      fixed: !this.interactive,
-    });
-    return this.manage(el, 'perpendicular', 'perpendicular', [line.id, point.id], {}) as JXG.Line;
+  private buildPerpBisectorLine(
+    a: JXG.Point,
+    b: JXG.Point,
+    midpoint: JXG.Point,
+    opts?: CreateOpts,
+  ): JXG.Line {
+    const helper = this.jxgBoard.create('line', [a, b], HELPER_ATTRS) as JXG.Line;
+    const el = this.createEl<JXG.Line>(
+      'perpendicular',
+      [helper, midpoint],
+      this.attrs(opts, { ...CURVE_ATTRS, strokeWidth: 1.5, fixed: !this.interactive }),
+    );
+    return this.manage(
+      el,
+      'perpbisector',
+      'perpendicular',
+      [a.id, b.id],
+      { midpointUid: midpoint.id },
+      opts?.reuse,
+    ) as JXG.Line;
+  }
+
+  createPerpendicular(line: JXG.Line, point: JXG.Point, opts?: CreateOpts): JXG.Line {
+    const el = this.createEl<JXG.Line>(
+      'perpendicular',
+      [line, point],
+      this.attrs(opts, { ...CURVE_ATTRS, strokeWidth: 1.5, fixed: !this.interactive }),
+    );
+    return this.manage(
+      el,
+      'perpendicular',
+      'perpendicular',
+      [line.id, point.id],
+      {},
+      opts?.reuse,
+    ) as JXG.Line;
   }
 
   createAltitude(vertex: JXG.Point, side: JXG.Line): { foot: JXG.Point; segment: JXG.Line } {
-    const helper = this.jxgBoard.create('perpendicular', [side, vertex], {
-      visible: false,
-      fixed: true,
-      name: '',
-      highlight: false,
-    }) as JXG.Line;
-    const name = this.names.take();
-    const footEl = this.createEl<JXG.Point>('intersection', [helper, side, 0], {
-      ...POINT_ATTRS,
-      name,
-      size: 2,
-      fixed: !this.interactive,
-    });
-    const foot = this.manage(footEl, 'intersection', 'intersection', [vertex.id, side.id], {
-      role: 'altitude-foot',
-    }) as JXG.Point;
-    const segEl = this.createEl<JXG.Line>('segment', [vertex, foot], {
-      ...CURVE_ATTRS,
-      fixed: !this.interactive,
-    });
-    const segment = this.manage(segEl, 'segment', 'segment', [vertex.id, foot.id], {
-      role: 'altitude',
-    }) as JXG.Line;
+    const foot = this.buildAltitudeFoot(vertex, side);
+    const segment = this.buildAltitudeSegment(vertex, foot);
     return { foot, segment };
   }
 
-  createParallel(line: JXG.Line, point: JXG.Point): JXG.Line {
-    const el = this.createEl<JXG.Line>('parallel', [line, point], {
-      ...CURVE_ATTRS,
-      strokeWidth: 1.5,
-      fixed: !this.interactive,
-    });
-    return this.manage(el, 'parallel', 'parallel', [line.id, point.id], {}) as JXG.Line;
+  private buildAltitudeFoot(vertex: JXG.Point, side: JXG.Line, opts?: CreateOpts): JXG.Point {
+    const helper = this.jxgBoard.create('perpendicular', [side, vertex], HELPER_ATTRS) as JXG.Line;
+    const name = this.prepareName(opts) ?? this.names.take();
+    const footEl = this.createEl<JXG.Point>(
+      'intersection',
+      [helper, side, 0],
+      this.attrs(opts, { ...POINT_ATTRS, name, size: 2, fixed: !this.interactive }),
+    );
+    return this.manage(
+      footEl,
+      'intersection',
+      'intersection',
+      [vertex.id, side.id],
+      { role: 'altitude-foot' },
+      opts?.reuse,
+    ) as JXG.Point;
   }
 
-  createAngleBisector(armStart: JXG.Point, vertex: JXG.Point, armEnd: JXG.Point): JXG.Line {
-    const el = this.createEl<JXG.Line>('bisector', [armStart, vertex, armEnd], {
-      ...CURVE_ATTRS,
-      strokeWidth: 1.5,
-      fixed: !this.interactive,
-    });
+  private buildAltitudeSegment(vertex: JXG.Point, foot: JXG.Point, opts?: CreateOpts): JXG.Line {
+    const segEl = this.createEl<JXG.Line>(
+      'segment',
+      [vertex, foot],
+      this.attrs(opts, { ...CURVE_ATTRS, fixed: !this.interactive }),
+    );
+    return this.manage(
+      segEl,
+      'segment',
+      'segment',
+      [vertex.id, foot.id],
+      { role: 'altitude' },
+      opts?.reuse,
+    ) as JXG.Line;
+  }
+
+  createParallel(line: JXG.Line, point: JXG.Point, opts?: CreateOpts): JXG.Line {
+    const el = this.createEl<JXG.Line>(
+      'parallel',
+      [line, point],
+      this.attrs(opts, { ...CURVE_ATTRS, strokeWidth: 1.5, fixed: !this.interactive }),
+    );
+    return this.manage(
+      el,
+      'parallel',
+      'parallel',
+      [line.id, point.id],
+      {},
+      opts?.reuse,
+    ) as JXG.Line;
+  }
+
+  createAngleBisector(armStart: JXG.Point, vertex: JXG.Point, armEnd: JXG.Point, opts?: CreateOpts): JXG.Line {
+    const el = this.createEl<JXG.Line>(
+      'bisector',
+      [armStart, vertex, armEnd],
+      this.attrs(opts, { ...CURVE_ATTRS, strokeWidth: 1.5, fixed: !this.interactive }),
+    );
     return this.manage(
       el,
       'bisector',
       'bisector',
       [armStart.id, vertex.id, armEnd.id],
       {},
+      opts?.reuse,
     ) as JXG.Line;
   }
 
@@ -375,23 +533,46 @@ export class GeometryFactory {
       return { error: 'Điểm nằm trong đường tròn — không có tiếp tuyến' };
     }
     if (Math.abs(dist - r) <= eps) {
-      const el = this.createEl<JXG.Line>('tangent', [point, circle], {
-        ...CURVE_ATTRS,
-        strokeWidth: 1.5,
-        fixed: !this.interactive,
-      });
-      return [this.manage(el, 'tangent', 'tangent', [circle.id, point.id], {}) as JXG.Line];
+      return [this.buildTangentOnCircle(point, circle)];
     }
-    return [0, 1].map((index) => {
-      const el = this.createEl<JXG.Line>('tangentto', [circle, point, index], {
-        ...CURVE_ATTRS,
-        strokeWidth: 1.5,
-        fixed: !this.interactive,
-      });
-      return this.manage(el, 'tangent', 'tangentto', [circle.id, point.id], {
-        index,
-      }) as JXG.Line;
-    });
+    return [0, 1].map((index) => this.buildTangentToCircle(circle, point, index));
+  }
+
+  private buildTangentOnCircle(point: JXG.Point, circle: JXG.Circle, opts?: CreateOpts): JXG.Line {
+    const el = this.createEl<JXG.Line>(
+      'tangent',
+      [point, circle],
+      this.attrs(opts, { ...CURVE_ATTRS, strokeWidth: 1.5, fixed: !this.interactive }),
+    );
+    return this.manage(
+      el,
+      'tangent',
+      'tangent',
+      [circle.id, point.id],
+      {},
+      opts?.reuse,
+    ) as JXG.Line;
+  }
+
+  private buildTangentToCircle(
+    circle: JXG.Circle,
+    point: JXG.Point,
+    index: number,
+    opts?: CreateOpts,
+  ): JXG.Line {
+    const el = this.createEl<JXG.Line>(
+      'tangentto',
+      [circle, point, index],
+      this.attrs(opts, { ...CURVE_ATTRS, strokeWidth: 1.5, fixed: !this.interactive }),
+    );
+    return this.manage(
+      el,
+      'tangent',
+      'tangentto',
+      [circle.id, point.id],
+      { index },
+      opts?.reuse,
+    ) as JXG.Line;
   }
 
   // --- GĐ2: style + hiển thị đo ---
@@ -399,31 +580,63 @@ export class GeometryFactory {
   setStyle(element: JXG.GeometryElement, style: Record<string, unknown>): void {
     element.setAttribute(style as never);
     const entry = this.managed.get(element.id);
-    if (entry) {
-      entry.record.params.style = {
-        ...(entry.record.params.style as Record<string, unknown> | undefined),
-        ...style,
-      };
+    if (!entry) return;
+    entry.record.params.style = {
+      ...((entry.record.params.style as Record<string, unknown> | undefined) ?? {}),
+      ...style,
+    };
+    if (this.recording) {
+      this.history.push({ type: 'style', uid: entry.uid, style: { ...style } });
     }
   }
 
   renameElement(element: JXG.GeometryElement, newName: string): boolean {
-    if (!this.names.rename(element.name, newName)) return false;
+    const entry = this.managed.get(element.id);
+    const oldName = element.name;
+    const ok = oldName ? this.names.rename(oldName, newName) : this.names.takeSpecific(newName);
+    if (!ok) return false;
     element.setAttribute({ name: newName } as never);
+    if (entry) {
+      entry.record.name = newName || undefined;
+      if (oldName !== newName && this.recording) {
+        this.history.push({ type: 'rename', uid: entry.uid, from: oldName, to: newName });
+      }
+    }
     return true;
   }
 
-  createLengthMeasurement(segment: JXG.Line): JXG.Text {
-    const el = this.jxgBoard.create(
+  /** Ghi nhận 1 lần kéo điểm/văn bản (pointer tool gọi lúc pointerup). */
+  notifyMoved(element: JXG.GeometryElement, from: Vec2, to: Vec2): void {
+    const entry = this.managed.get(element.id);
+    if (!entry || !this.recording) return;
+    this.syncMoved(entry, to);
+    this.history.push({ type: 'move', uid: entry.uid, from: { ...from }, to: { ...to } });
+  }
+
+  private syncMoved(entry: ManagedElement, to: Vec2): void {
+    if (!POSITIONED_TYPES.includes(entry.record.elType)) return;
+    entry.record.params.x = to.x;
+    entry.record.params.y = to.y;
+  }
+
+  createLengthMeasurement(segment: JXG.Line, opts?: CreateOpts): JXG.Text {
+    const el = this.createEl<JXG.Text>(
       'text',
       [
         () => (segment.point1.X() + segment.point2.X()) / 2,
         () => (segment.point1.Y() + segment.point2.Y()) / 2,
         () => formatNumber(segment.point1.Dist(segment.point2)),
       ],
-      { ...MEASUREMENT_ATTRS, anchorY: 'bottom' },
+      this.attrs(opts, { ...MEASUREMENT_ATTRS, anchorY: 'bottom' }),
+    );
+    return this.manage(
+      el,
+      'measurement',
+      'text',
+      [segment.id],
+      { kind: 'length' },
+      opts?.reuse,
     ) as JXG.Text;
-    return this.manage(el, 'measurement', 'text', [segment.id], { kind: 'length' }) as JXG.Text;
   }
 
   createAngleMeasurement(
@@ -431,33 +644,45 @@ export class GeometryFactory {
     vertex: JXG.Point,
     armEnd: JXG.Point,
     angle: JXG.Angle,
+    opts?: CreateOpts,
   ): JXG.Text {
     const radius = 0.7;
-    const el = this.jxgBoard.create(
+    const el = this.createEl<JXG.Text>(
       'text',
       [
         () => vertex.X() + angleBisectorDir(armStart, vertex, armEnd).x * radius,
         () => vertex.Y() + angleBisectorDir(armStart, vertex, armEnd).y * radius,
         () => `${formatNumber((angle.Value() * 180) / Math.PI, 1)}°`,
       ],
-      MEASUREMENT_ATTRS,
+      this.attrs(opts, { ...MEASUREMENT_ATTRS }),
+    );
+    return this.manage(
+      el,
+      'measurement',
+      'text',
+      [angle.id],
+      { kind: 'angle', armUids: [armStart.id, vertex.id, armEnd.id] },
+      opts?.reuse,
     ) as JXG.Text;
-    return this.manage(el, 'measurement', 'text', [angle.id], { kind: 'angle' }) as JXG.Text;
   }
 
-  createTickMark(segment: JXG.Line, count: 1 | 2 | 3): JXG.Curve {
-    const el = this.jxgBoard.create('curve', [[0], [0]], {
-      strokeColor: THEME.ink,
-      strokeWidth: 1.5,
-      highlight: false,
-      fixed: true,
-    }) as JXG.Curve;
+  createTickMark(segment: JXG.Line, count: 1 | 2 | 3, opts?: CreateOpts): JXG.Curve {
+    const el = this.createEl<JXG.Curve>(
+      'curve',
+      [[0], [0]],
+      this.attrs(opts, {
+        strokeColor: THEME.ink,
+        strokeWidth: 1.5,
+        highlight: false,
+        fixed: true,
+      }),
+    );
     el.updateDataArray = function (this: JXG.Curve) {
       const { x, y } = tickMarkGeometry(segment, count);
       this.dataX = x;
       this.dataY = y;
     };
-    return this.manage(el, 'tickmark', 'curve', [segment.id], { count }) as JXG.Curve;
+    return this.manage(el, 'tickmark', 'curve', [segment.id], { count }, opts?.reuse) as JXG.Curve;
   }
 
   createGhostPoint(x: number, y: number): JXG.Point {
@@ -483,18 +708,204 @@ export class GeometryFactory {
   }
 
   remove(element: JXG.GeometryElement): void {
-    const cascade = this.collectDescendants(element);
-    for (const el of [element, ...cascade]) {
-      const entry = this.managed.get(el.id);
-      if (!entry) continue;
-      if (NAMED_POINT_TYPES.includes(entry.record.elType)) {
-        if (entry.element.name) this.names.release(entry.element.name);
+    // 1 lần remove (dù cascade nhiều phần tử) = 1 đơn vị undo
+    this.history.beginBatch();
+    try {
+      const cascade = this.collectDescendants(element);
+      for (const el of [element, ...cascade]) {
+        const entry = this.managed.get(el.id);
+        if (!entry) continue;
+        if (NAMED_POINT_TYPES.includes(entry.record.elType)) {
+          if (entry.element.name) this.names.release(entry.element.name);
+        }
+        this.managed.delete(el.id);
+        if (this.recording) this.history.push({ type: 'remove', uid: entry.uid });
+        this.removedListeners.forEach((l) => l(el.id));
       }
-      this.managed.delete(el.id);
-      this.log.markRemoved(entry.uid);
-      this.removedListeners.forEach((l) => l(el.id));
+      this.jxgBoard.removeObject([element, ...cascade]);
+    } finally {
+      this.history.endBatch();
     }
-    this.jxgBoard.removeObject([element, ...cascade]);
+  }
+
+  /** Xóa sạch mọi phần tử managed + ghost, reset pool tên — dùng trước rebuild/load. */
+  clearAll(): void {
+    const entries = [...this.managed.values()];
+    const ghosts = [...this.ghosts];
+    this.managed.clear();
+    this.ghosts.clear();
+    this.names.reset();
+    if (entries.length + ghosts.length > 0) {
+      this.jxgBoard.removeObject([...entries.map((e) => e.element), ...ghosts]);
+    }
+    entries.forEach((e) => this.removedListeners.forEach((l) => l(e.uid)));
+  }
+
+  /**
+   * Dựng lại phần tử từ record — dùng chung cho replay undo/redo và load file.
+   * Làm việc trên BẢN SAO của record: bản trong op phải nguyên vẹn vì sau này
+   * move/rename/style sẽ mutate record của phần tử được quản lý (managed).
+   * Sau khi dựng xong áp lại params.style (style đổi sau tạo phải sống sót).
+   */
+  instantiate(record: CreationRecord): JXG.GeometryElement {
+    const working = JSON.parse(JSON.stringify(record)) as CreationRecord;
+    const el = this.buildByType(working);
+    const style = working.params.style;
+    if (el && style && typeof style === 'object') {
+      el.setAttribute(JSON.parse(JSON.stringify(style)) as never);
+    }
+    return el;
+  }
+
+  private buildByType(record: CreationRecord): JXG.GeometryElement {
+    const p = record.params;
+    const o: CreateOpts = { uid: record.uid, name: record.name, reuse: record };
+    const pid = (i: number): string => record.parentIds[i];
+    const parent = (i: number): JXG.GeometryElement => {
+      const el = this.getElementById(pid(i));
+      if (!el) throw new Error(`Không tìm thấy phần tử cha ${pid(i)} của ${record.uid}`);
+      return el;
+    };
+    const point = (i: number): JXG.Point => parent(i) as JXG.Point;
+    const line = (i: number): JXG.Line => parent(i) as JXG.Line;
+    const num = (key: string, fallback = 0): number =>
+      typeof p[key] === 'number' ? (p[key] as number) : fallback;
+
+    switch (record.elType) {
+      case 'point':
+        return this.createFreePoint(num('x'), num('y'), o);
+      case 'glider':
+        return this.createGlider(num('x'), num('y'), parent(0), o);
+      case 'intersection':
+        if (p.role === 'altitude-foot') {
+          return this.buildAltitudeFoot(point(0), line(1), o);
+        }
+        return this.createIntersection(parent(0), parent(1), num('index'), o);
+      case 'segment':
+        if (p.role === 'altitude') {
+          return this.buildAltitudeSegment(point(0), point(1), o);
+        }
+        return this.createSegment(point(0), point(1), o);
+      case 'line':
+        return this.createLine(point(0), point(1), o);
+      case 'ray':
+        return this.createRay(point(0), point(1), o);
+      case 'circle':
+        return record.jxgType === 'circumcircle'
+          ? this.createCircumcircle(point(0), point(1), point(2), o)
+          : this.createCircleCenterPoint(point(0), point(1), o);
+      case 'arc':
+        return this.createArcThroughPoints(point(0), point(1), point(2), o);
+      case 'polygon':
+        return this.createPolygon(record.parentIds.map((_, i) => point(i)), o);
+      case 'angle':
+        return this.createAngle(point(0), point(1), point(2), o);
+      case 'text':
+        return this.createText(num('x'), num('y'), String(p.content ?? ''), o);
+      case 'midpoint':
+        return this.createMidpoint(point(0), point(1), o);
+      case 'perpbisector': {
+        if (typeof p.midpointUid !== 'string') {
+          throw new Error(`Record perpbisector ${record.uid} thiếu midpointUid`);
+        }
+        const mid = this.getElementById(p.midpointUid);
+        if (!mid) throw new Error(`Không tìm thấy trung điểm ${String(p.midpointUid)}`);
+        return this.buildPerpBisectorLine(point(0), point(1), mid as JXG.Point, o);
+      }
+      case 'perpendicular':
+        return this.createPerpendicular(line(0), point(1), o);
+      case 'parallel':
+        return this.createParallel(line(0), point(1), o);
+      case 'bisector':
+        return this.createAngleBisector(point(0), point(1), point(2), o);
+      case 'tangent':
+        return record.jxgType === 'tangentto'
+          ? this.buildTangentToCircle(parent(0) as JXG.Circle, point(1), num('index'), o)
+          : this.buildTangentOnCircle(point(1), parent(0) as JXG.Circle, o);
+      case 'measurement': {
+        if (p.kind === 'length') {
+          return this.createLengthMeasurement(line(0), o);
+        }
+        const arms = Array.isArray(p.armUids) ? (p.armUids as string[]) : [];
+        const angle = parent(0) as JXG.Angle;
+        return this.createAngleMeasurement(
+          this.requiredPoint(arms[0]),
+          this.requiredPoint(arms[1]),
+          this.requiredPoint(arms[2]),
+          angle,
+          o,
+        );
+      }
+      case 'tickmark': {
+        const count = typeof p.count === 'number' ? p.count : 1;
+        return this.createTickMark(line(0), (count === 2 || count === 3 ? count : 1) as 1 | 2 | 3, o);
+      }
+      default:
+        throw new Error(`Không biết dựng lại elType ${record.elType}`);
+    }
+  }
+
+  /** Dựng lại toàn bộ hình theo lịch sử tới cursor hiện tại (undo/redo). */
+  rebuildFromHistory(history: HistoryManager): void {
+    this.setLogging(false);
+    try {
+      this.clearAll();
+      for (const op of history.appliedOps()) this.applyOp(op);
+      this.jxgBoard.update();
+    } finally {
+      this.setLogging(true);
+    }
+  }
+
+  /** Thay hình hiện tại bằng danh sách record (load file) — history do caller reset. */
+  restoreRecords(records: readonly CreationRecord[]): void {
+    this.setLogging(false);
+    try {
+      this.clearAll();
+      for (const record of records) this.instantiate(record);
+      this.jxgBoard.update();
+    } finally {
+      this.setLogging(true);
+    }
+  }
+
+  private applyOp(op: HistoryOp): void {
+    switch (op.type) {
+      case 'create':
+        this.instantiate(op.record);
+        break;
+      case 'remove': {
+        const el = this.getElementById(op.uid);
+        if (el) this.remove(el);
+        break;
+      }
+      case 'move': {
+        const entry = this.managed.get(op.uid);
+        if (!entry) break;
+        (entry.element as JXG.Point).setPosition(JXG.COORDS_BY_USER, [op.to.x, op.to.y]);
+        this.syncMoved(entry, op.to);
+        break;
+      }
+      case 'style': {
+        const el = this.getElementById(op.uid);
+        if (el) this.setStyle(el, op.style);
+        break;
+      }
+      case 'rename': {
+        const entry = this.managed.get(op.uid);
+        if (entry) this.applyRename(entry, op.to);
+        break;
+      }
+    }
+  }
+
+  private applyRename(entry: ManagedElement, to: string): void {
+    const current = entry.element.name;
+    if (current === to) return;
+    if (current) this.names.rename(current, to);
+    else this.names.takeSpecific(to);
+    entry.element.setAttribute({ name: to } as never);
+    entry.record.name = to || undefined;
   }
 
   setInteractivity(enabled: boolean): void {
@@ -506,6 +917,12 @@ export class GeometryFactory {
       if (this.isGhost(el)) continue;
       el.setAttribute({ fixed: !enabled });
     }
+  }
+
+  private requiredPoint(uid: string | undefined): JXG.Point {
+    const el = uid !== undefined ? this.getElementById(uid) : undefined;
+    if (!el) throw new Error(`Không tìm thấy điểm ${String(uid)}`);
+    return el as JXG.Point;
   }
 
   private collectDescendants(element: JXG.GeometryElement): JXG.GeometryElement[] {
@@ -529,11 +946,22 @@ export class GeometryFactory {
     jxgType: string,
     parentIds: string[],
     params: Record<string, unknown>,
+    reuse?: CreationRecord,
   ): JXG.GeometryElement {
-    const record: CreationRecord = { uid: element.id, elType, jxgType, parentIds, params };
-    this.managed.set(element.id, { uid: element.id, element, record });
-    const entry = this.managed.get(element.id)!;
-    this.log.add(record);
+    const record: CreationRecord =
+      reuse ?? { uid: element.id, elType, jxgType, parentIds, params };
+    record.uid = element.id;
+    record.name = element.name || undefined;
+    this.managed.set(record.uid, { uid: record.uid, element, record });
+    const entry = this.managed.get(record.uid)!;
+    if (this.recording) {
+      // Clone sâu: record của managed sẽ bị mutate về sau (move/rename/style),
+      // op trong history phải là snapshot độc lập để replay trung dung.
+      this.history.push({
+        type: 'create',
+        record: JSON.parse(JSON.stringify(record)) as CreationRecord,
+      });
+    }
     this.createdListeners.forEach((l) => l(entry));
     return element;
   }

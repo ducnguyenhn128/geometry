@@ -45,6 +45,11 @@ export class NameRegistry {
     return true;
   }
 
+  /** Xóa toàn bộ tên đã cấp — dùng khi rebuild/load từ đầu. */
+  reset(): void {
+    this.used.clear();
+  }
+
   private next(): string {
     for (const ch of LETTERS) if (!this.used.has(ch)) return ch;
     for (let i = 1; ; i++) {

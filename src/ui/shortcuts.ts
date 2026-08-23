@@ -7,6 +7,10 @@ export interface ShortcutHandlers {
   deleteSelection(): void;
   duplicateSelection(): void;
   cancelActiveTool(): void;
+  undo(): void;
+  redo(): void;
+  save(): void;
+  open(): void;
 }
 
 export const installKeyboardShortcuts = (handlers: ShortcutHandlers): void => {
@@ -40,6 +44,27 @@ export const installKeyboardShortcuts = (handlers: ShortcutHandlers): void => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
       e.preventDefault();
       handlers.duplicateSelection();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) handlers.redo();
+      else handlers.undo();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+      e.preventDefault();
+      handlers.redo();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      handlers.save();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {
+      e.preventDefault();
+      handlers.open();
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;

@@ -124,8 +124,10 @@ Ghi chú kỹ thuật GĐ2:
 - Dấu bằng cạnh dùng 1 `JXG.Curve` duy nhất với `updateDataArray` override (functional data-plot) thay vì nhiều đoạn con — 1 phần tử managed, cascade/xóa đơn giản.
 - e2e-construct: bấm chọn "đường" (không phải điểm) bắt buộc tránh đúng-điểm-vừa-tạo (vd trung điểm luôn ở t=0.5 của đoạn bất kể bấm đâu) và tránh vùng bị các đường vô hạn khác (⟂/∥/phân giác qua cùng 1 đỉnh) quét qua — đường tròn/tiếp tuyến test đặt ở góc riêng, dựng trước các đường vô hạn khác.
 
-### GĐ3 — Undo/Redo + IO ⬜
+### GĐ3 — Undo/Redo + IO 🔨
+- Plan chi tiết: **`planGD3.md`** (replay-rebuild · save chỉ trạng thái · nút ở header)
 - Command/construction-log; Ctrl+Z/Y đầy đủ; save/load `.json`; context menu hoàn chỉnh; export PNG/SVG từ SVG DOM
+- **Tiến độ:** B1 (engine history) ✅ · B2 (Ctrl+Z/Y + move/rename/style/cascade) ✅ · B3 (Save/Load .json) ✅ → B4 context menu
 - **Nghiệm thu:** undo/redo mọi loại thao tác không lỗi; save→load tái tạo 100%.
 
 ### GĐ4 — TikZ exporter v2 ⬜
@@ -157,3 +159,7 @@ Ghi chú kỹ thuật GĐ2:
 | 2026-08-23 | **GĐ0 xong**: git repo, prototype → docs/prototype, Vite+TS+Vitest+ESLint+JSXGraph, GeoBoard wrapper, shell HTML/CSS | tsc/vitest/eslint/build sạch; smoke test preview 200. Bước tiếp: GĐ1 tools cơ bản |
 | 2026-08-23 | **GĐ1 xong**: factory + auto-label, 11 tools vẽ, smart-pick (giao điểm tiềm năng), select/move/delete cascade + duplicate Ctrl+D, toolbar/object-list/shortcuts, e2e smoke Playwright | Drag kiểm chứng bằng native JSXGraph (fixed toggle theo tool). Bước tiếp: GĐ2 constructions |
 | 2026-08-23 | **GĐ2 xong**: 8 phép dựng (`tools/construct/`) + factory methods + property panel (đổi tên/màu/nét/fill/ẩn) + hiển thị đo (độ dài/góc/dấu vuông/tick mark) + e2e-construct.mjs | Vá 2 bug thật phát hiện qua e2e: `getAttribute('name')` không đồng bộ sau rename (phải đọc `element.name`), và SmartPicker thiếu elType GĐ2 (`midpoint`/`perpendicular`/`parallel`/`bisector`/`tangent`/`tangentto`) khiến các đối tượng mới không click-chọn được. Bước tiếp: GĐ3 undo/redo + IO |
+| 2026-08-23 | Chốt plan chi tiết GĐ3 (`planGD3.md`) | Replay-rebuild · save chỉ trạng thái · nút ở header |
+| 2026-08-23 | **GĐ3-B1 xong**: `HistoryManager` (op list + cursor, squash create→remove, coalesce move) thay ConstructionLog; factory thêm `instantiate/clearAll/setLogging/notifyMoved`, record có `name`, bổ sung params glider/text/perpbisector/angle-measurement để replay trung dung; unit test history 11 case | tsc/eslint/vitest 30/30/build sạch; e2e smoke+construct regression pass. Bước tiếp: B2 wiring Ctrl+Z/Y + log move/rename/style |
+| 2026-08-23 | **GĐ3-B2 xong**: drag-tracking (kéo điểm = 1 op move), Ctrl+Z/Y/Shift+Z + nút header enable/disable + status mô tả op, batch undo cho xóa cascade (`{type:'batch'}`), rename/style ghi op, e2e-history.mjs | Vá bug thật: shared mutable record giữa managed ↔ history op làm hỏng snapshot replay (fix: clone sâu khi push + instantiate làm việc trên bản sao); instantiate chưa áp lại params.style. vitest 33/33; smoke/construct/history e2e pass. Bước tiếp: B3 save/load json |
+| 2026-08-23 | **GĐ3-B3 xong**: `io/project-io.ts` (serialize/parse-validate/tải file), `factory.restoreRecords`, nút Save/Open header + Ctrl+S/O, `__geoDraw.projectToJson/loadFromText`; e2e mở rộng: download event, filechooser thật + dialog confirm, deep-equal records, tệp hỏng an toàn | Lưu ý: parse tái dựng record theo trật tự key chuẩn để round-trip byte-stable. vitest 39/39; history/smoke/construct e2e pass. Bước tiếp: B4 context menu |
