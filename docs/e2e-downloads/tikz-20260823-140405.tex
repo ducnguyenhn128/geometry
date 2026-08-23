@@ -1,0 +1,23 @@
+\documentclass[border=5mm]{standalone}
+\usepackage[T5]{fontenc}
+\usepackage{tkz-euclide}
+\begin{document}
+\begin{tikzpicture}
+% --- Điểm A
+\tkzDefPoint(0,0){A}
+% --- Điểm B
+\tkzDefPoint(4,0){B}
+% --- Điểm C
+\tkzDefPoint(1,3){C}
+% --- Trung điểm D
+\tkzDefMidPoint(A,B)
+\tkzGetPoint{D}
+% --- Đoạn thẳng a
+\tkzDrawSegment(A,B)
+\tkzDrawPoints(A,B,C,D)
+\tkzLabelPoint[below left](A){$A$}
+\tkzLabelPoint[right](B){$B$}
+\tkzLabelPoint[above](C){$C$}
+\tkzLabelPoint[below](D){$D$}
+\end{tikzpicture}
+\end{document}

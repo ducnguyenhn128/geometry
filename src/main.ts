@@ -17,7 +17,7 @@ import { ObjectListUI } from './ui/object-list';
 import { PropertyPanelUI } from './ui/property-panel';
 import { ToolbarUI } from './ui/toolbar';
 import { TYPE_LABELS_VI } from './engine/types';
-import type { HistoryOp } from './engine/types';
+import type { CreationRecord, HistoryOp } from './engine/types';
 import {
   ProjectLoadError,
   downloadTextFile,
@@ -26,6 +26,9 @@ import {
   serializeProject,
 } from './io/project-io';
 import { downloadPngImage, downloadSvgImage } from './io/image-export';
+import { TikZPanelUI } from './ui/tikz-panel';
+import { exportTikZ } from './tikz/exporter';
+import type { ExportOptions } from './tikz/types';
 
 const $id = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -41,6 +44,7 @@ declare global {
       selection: SelectionManager;
       projectToJson(): string;
       loadFromText(text: string, label: string): void;
+      exportTikZ(options?: Partial<ExportOptions>): string;
     };
   }
 }
@@ -270,6 +274,36 @@ const exportPngHandler = (): void => {
 $id<HTMLButtonElement>('exportSvgBtn').addEventListener('click', exportSvgHandler);
 $id<HTMLButtonElement>('exportPngBtn').addEventListener('click', exportPngHandler);
 
+// --- GĐ4: panel mã TikZ ---
+const pointResolver = (uid: string): { x: number; y: number } => {
+  const el = factory.getElementById(uid) as unknown as
+    | { X(): number; Y(): number }
+    | undefined;
+  if (!el || typeof el.X !== 'function' || typeof el.Y !== 'function') {
+    throw new Error(`Không đọc được tọa độ của ${uid}`);
+  }
+  return { x: el.X(), y: el.Y() };
+};
+
+const tikzRecords = (): CreationRecord[] =>
+  factory.getAllManaged().map((m) => m.record);
+
+let tikzRefreshTimer = 0;
+const scheduleTikzRefresh = (): void => {
+  window.clearTimeout(tikzRefreshTimer);
+  tikzRefreshTimer = window.setTimeout(() => tikzPanel.refresh(), 200);
+};
+
+const tikzPanel = new TikZPanelUI($id<HTMLDivElement>('tikzPanel'), {
+  generate: (options: ExportOptions) => exportTikZ(tikzRecords(), pointResolver, options),
+  records: tikzRecords,
+  resolver: pointResolver,
+  setStatus: (msg) => host.setStatus(msg),
+});
+factory.onCreated(scheduleTikzRefresh);
+factory.onRemoved(scheduleTikzRefresh);
+history.subscribe(scheduleTikzRefresh);
+
 // --- GĐ3-B4: hành động chung cho shortcuts + context menu ---
 const deleteSelectedObjects = (): void => {
   if (selection.isEmpty) return;
@@ -446,6 +480,8 @@ window.__geoDraw = {
   projectToJson: (): string =>
     JSON.stringify(serializeProject(factory.getAllManaged().map((m) => m.record))),
   loadFromText,
+  exportTikZ: (options?: Partial<ExportOptions>): string =>
+    exportTikZ(tikzRecords(), pointResolver, options),
 };
 
 selectTool('pointer');

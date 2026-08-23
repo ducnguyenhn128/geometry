@@ -96,8 +96,36 @@
             <div class="panel-header">
               <h3><i class="fas fa-code"></i> Mã TikZ</h3>
             </div>
-            <div class="panel-content">
-              <p class="placeholder">Xuất tkz-euclide (GĐ4)</p>
+            <div class="panel-content tikz-panel" id="tikzPanel">
+              <div class="tikz-controls">
+                <select id="tikzMode" title="Chế độ xuất">
+                  <option value="macro">Macro (tkz-euclide)</option>
+                  <option value="coordinate">Tọa độ (pure TikZ)</option>
+                </select>
+                <label class="tikz-opt"><input type="checkbox" id="tikzStandalone" checked />Standalone</label>
+                <label class="tikz-opt"><input type="checkbox" id="tikzComments" checked />Comment</label>
+                <label class="tikz-opt"><input type="checkbox" id="tikzLabels" checked />Nhãn</label>
+                <label class="tikz-opt"><input type="checkbox" id="tikzMeasurements" checked />Số đo</label>
+                <label class="tikz-opt">Scale
+                  <input type="number" id="tikzScale" value="1" min="0.1" max="10" step="0.5" />
+                </label>
+                <button class="btn btn-sm btn-secondary" id="tikzRefreshBtn" title="Sinh lại mã">
+                  <i class="fas fa-rotate"></i>
+                </button>
+              </div>
+              <pre class="tikz-code" id="tikzCode"><code>Vẽ hình để sinh mã TikZ…</code></pre>
+              <div class="tikz-actions">
+                <button class="btn btn-sm btn-secondary" id="tikzCopyBtn" title="Copy mã vào clipboard">
+                  <i class="fas fa-copy"></i> Copy
+                </button>
+                <button class="btn btn-sm btn-secondary" id="tikzDownloadBtn" title="Tải file .tex">
+                  <i class="fas fa-download"></i> .tex
+                </button>
+                <button class="btn btn-sm btn-primary" id="tikzCompileBtn" title="Biên dịch preview (chế độ tọa độ)">
+                  <i class="fas fa-play"></i> Biên dịch
+                </button>
+              </div>
+              <div class="tikz-preview" id="tikzPreviewContainer" hidden></div>
             </div>
           </div>
         </aside>

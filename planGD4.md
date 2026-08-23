@@ -1,6 +1,6 @@
 # PLAN GĐ4 — GeoDraw v2: TikZ exporter v2 + Preview
 
-> **Trạng thái:** 🔨 Đang triển khai — **B0 ✅ · B1 ✅ · B2 ✅** · B3→B5 kế tiếp.
+> **Trạng thái:** 🔨 Đang triển khai — **B0 ✅ · B1 ✅ · B2 ✅ · B3 ✅** · B4→B5 kế tiếp.
 >
 > Phạm vi (theo `PLAN.md` §5): mappings 2 chế độ **macro/coordinate**; panel mã TikZ; golden-file tests (~15 hình mẫu); preview TikZJax.
 >
@@ -150,14 +150,16 @@ const DEFAULT_OPTIONS: ExportOptions = { mode:'macro', standalone:true, comments
 
 **Ghi chú:** golden UTF-8 giữ nguyên tiếng Việt trong comment (T5); scale nhân thẳng vào số nên bán kính/cung không lệch.
 
-### B3 — Panel TikZ UI
-**File:** `index.html` (thay placeholder panel phải), `src/ui/tikz-panel.ts` (mới), `src/main.ts`, `src/styles/app.css`, `scripts/e2e-tikz.mjs` (mới).
+### B3 — Panel TikZ UI ✅
+**File:** `src/ui/tikz-panel.ts` (mới), sửa `index.html` (panel phải), `main.ts`, `styles/app.css`, `scripts/e2e-tikz.mjs` (mới).
 
-- [ ] Panel: select mode (macro/coordinate), checkboxes options, `<pre>` code (cập nhật khi đổi option/nút Refresh), nút Copy / Tải .tex / Biên dịch
-- [ ] main.ts wiring resolver từ live board + debounce cập nhật code; status messages; `__geoDraw.exportTikZ()`
-- [ ] e2e phần 1: đổi mode/options → code thay đổi; download event `.tex`; copy clipboard
+- [x] Panel: select mode (macro/coordinate) · 5 checkbox/number options (standalone/comments/labels/measurements/scale) · `<pre>` mã tự cập nhật (options change/input + factory created/removed + history ops, debounce 200ms) + nút Refresh
+- [x] Copy clipboard (fallback thông báo khi bị chặn) · Tải `.tex` tên `tikz-YYYYMMDD-HHmmss.tex` · Biên dịch (B4 wire)
+- [x] main.ts: pointResolver đọc X()/Y() live; `__geoDraw.exportTikZ(options?)` expose cho e2e/debug
+- [x] e2e-tikz: dựng hình → mã tự sinh · đổi mode coordinate · comments on/off · scale=2 nhân tọa độ · API 2 mode · clipboard · download event `.tex` đúng mẫu + nội dung · xóa hết → placeholder
+- Fix kèm theo: panel nghe cả `input` lẫn `change` (Playwright fill chỉ phát input)
 
-**Kết quả mong đợi:** e2e-tikz phần 1 pass; regression cũ vẫn pass.
+**Kết quả:** E2E TIKZ PASSED; regression smoke+construct+history+undo-matrix pass; vitest 94/build/lint sạch.
 
 ### B4 — Preview TikZJax
 **File:** `src/tikzjax-preview.ts` (mới), sửa `ui/tikz-panel.ts`, e2e mở rộng.
