@@ -27,6 +27,7 @@ import {
 } from './io/project-io';
 import { downloadPngImage, downloadSvgImage } from './io/image-export';
 import { TikZPanelUI } from './ui/tikz-panel';
+import { TikZPreviewService } from './tikzjax-preview';
 import { exportTikZ } from './tikz/exporter';
 import type { ExportOptions } from './tikz/types';
 
@@ -294,11 +295,16 @@ const scheduleTikzRefresh = (): void => {
   tikzRefreshTimer = window.setTimeout(() => tikzPanel.refresh(), 200);
 };
 
+const tikzPreviewService = new TikZPreviewService();
+
 const tikzPanel = new TikZPanelUI($id<HTMLDivElement>('tikzPanel'), {
   generate: (options: ExportOptions) => exportTikZ(tikzRecords(), pointResolver, options),
   records: tikzRecords,
   resolver: pointResolver,
   setStatus: (msg) => host.setStatus(msg),
+  compilePreview: async (source, container) => {
+    await tikzPreviewService.render(source, container);
+  },
 });
 factory.onCreated(scheduleTikzRefresh);
 factory.onRemoved(scheduleTikzRefresh);

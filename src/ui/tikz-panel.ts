@@ -7,6 +7,8 @@ export interface TikZPanelHost {
   records(): CreationRecord[];
   resolver: PointResolver;
   setStatus(msg: string): void;
+  /** Biên dịch pure-TikZ vào container (TikZJax) — B4. */
+  compilePreview?(source: string, container: HTMLElement): Promise<void>;
 }
 
 const $id = <T extends HTMLElement>(root: ParentNode, id: string): T => {
@@ -75,6 +77,47 @@ export class TikZPanelUI {
     $id<HTMLButtonElement>(this.root, 'tikzDownloadBtn').addEventListener('click', () =>
       this.download(),
     );
+    $id<HTMLButtonElement>(this.root, 'tikzCompileBtn').addEventListener('click', () => {
+      void this.compile();
+    });
+  }
+
+  /** Biên dịch preview — LUÔN dùng output chế độ tọa độ (TikZJax không có tkz-euclide). */
+  private async compile(): Promise<void> {
+    const btn = $id<HTMLButtonElement>(this.root, 'tikzCompileBtn');
+    if (!this.host.compilePreview || btn.disabled) return;
+    const container = $id<HTMLElement>(this.root, 'tikzPreviewContainer');
+    btn.disabled = true;
+    const note = this.ensureNote();
+    note.textContent = 'Đang biên dịch… lần đầu tải runtime ~15MB từ CDN';
+    try {
+      const source = this.host.generate({
+        ...this.currentOptions(),
+        mode: 'coordinate',
+      });
+      await this.host.compilePreview(source, container);
+      container.hidden = false;
+      note.textContent =
+        'Preview biên dịch từ CHẾ ĐỘ TỌA ĐỘ — cùng hình dù panel đang ở mode nào.';
+      this.host.setStatus('Đã biên dịch preview TikZ');
+    } catch (e) {
+      note.textContent = 'Không biên dịch được — xem thanh trạng thái';
+      this.host.setStatus(
+        `Lỗi preview: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  private ensureNote(): HTMLElement {
+    let note = this.root.querySelector<HTMLElement>('.tikz-note');
+    if (!note) {
+      note = document.createElement('div');
+      note.className = 'tikz-note';
+      this.root.appendChild(note);
+    }
+    return note;
   }
 
   private async copy(): Promise<void> {

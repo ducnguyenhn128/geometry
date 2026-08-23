@@ -161,14 +161,15 @@ const DEFAULT_OPTIONS: ExportOptions = { mode:'macro', standalone:true, comments
 
 **Kết quả:** E2E TIKZ PASSED; regression smoke+construct+history+undo-matrix pass; vitest 94/build/lint sạch.
 
-### B4 — Preview TikZJax
-**File:** `src/tikzjax-preview.ts` (mới), sửa `ui/tikz-panel.ts`, e2e mở rộng.
+### B4 — Preview TikZJax ✅
+**File:** `src/tikzjax-preview.ts` (mới), sửa `ui/tikz-panel.ts` (nút Biên dịch + note), `main.ts`, e2e mở rộng.
 
-- [ ] Lazy loader inject script CDN 1 lần; render vào container dưới code; cache theo hash; loading/error state; ghi chú "preview dựng từ chế độ tọa độ"
-- [ ] Offline/fail CDN → error thân thiện, Copy/Download vẫn hoạt động
-- [ ] e2e: mock injection (chặn network thật) assert pipeline + states
+- [x] Lazy-load CDN `@rod2ik/tikzjax@1.5.2` đúng thứ tự config → fonts.css → bundle, chỉ 1 lần; lỗi CDN → message thân thiện + reset promise cho lần thử sau
+- [x] Render: chèn `<script type="text/tikz">` (MutationObserver của TikZJax tự biên dịch), poll SVG tối đa 90s; **cache theo nguồn** — cùng source là no-op
+- [x] Nút Biên dịch LUÔN render output coordinate-mode kèm note giải thích; disable nút trong lúc chạy; status feedback
+- [x] e2e: bấm Biên dịch → SVG xuất hiện (CDN thật PASS) + note đúng nội dung; nhánh offline chỉ assert báo lỗi thân thiện
 
-**Kết quả mong đợi:** preview hiển thị đúng hình ở chế độ coordinate; lỗi mạng không làm hỏng panel.
+**Kết quả:** E2E TIKZ PASSED (SVG thật); vitest 94/build/lint sạch.
 
 ### B5 — Nghiệm thu tổng + PLAN.md
 - [ ] Golden 15 hình × 2 mode pass; regression 4 e2e cũ + e2e-tikz pass
