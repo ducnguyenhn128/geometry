@@ -373,3 +373,82 @@ body {
   align-items: center;
   gap: 10px;
 }
+
+/* Context menu (GD3-B4) */
+.context-menu {
+  position: fixed;
+  z-index: 1000;
+  min-width: 200px;
+  padding: 4px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+  display: flex;
+  flex-direction: column;
+}
+
+.context-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.context-menu-item:hover:not(:disabled),
+.context-menu-item:focus-visible:not(:disabled) {
+  background: var(--bg-tertiary);
+}
+
+.context-menu-item:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.context-menu-item.danger {
+  color: #dc2626;
+}
+
+.context-menu-item.danger:hover:not(:disabled) {
+  background: #fef2f2;
+}
+
+.context-menu-icon {
+  width: 16px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.context-menu-item.danger .context-menu-icon {
+  color: inherit;
+}
+
+.context-menu-label {
+  flex: 1;
+}
+
+.context-menu-item kbd {
+  margin-left: auto;
+  padding: 1px 5px;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+/* [hidden] phải thắng display:flex ở trên */
+.context-menu[hidden] {
+  display: none;
+}

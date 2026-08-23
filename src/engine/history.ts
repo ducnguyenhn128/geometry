@@ -21,7 +21,9 @@ export class HistoryManager {
   private cursor = 0;
   private listeners = new Set<HistoryListener>();
   private replaying = false;
-  private batch: HistoryOp[] | null = null;
+  /** Độ sâu batch: chỉ bracket NGOÀI CÙNG sở hữu việc commit. */
+  private batchDepth = 0;
+  private batchOps: HistoryOp[] | null = null;
 
   constructor(private readonly replay?: () => void) {}
 
@@ -58,23 +60,30 @@ export class HistoryManager {
 
   push(op: HistoryOp): void {
     if (this.replaying) return;
-    if (this.batch) {
-      this.appendTo(this.batch, op);
+    if (this.batchDepth > 0 && this.batchOps) {
+      this.appendTo(this.batchOps, op);
       return;
     }
     this.commit(() => this.appendTo(this.ops, op));
   }
 
-  /** Mở 1 đơn vị undo mới; lồng nhau hoặc gọi lúc replay bị bỏ qua. */
+  /**
+   * Mở 1 đơn vị undo. Gọi LỒNG nhau an toàn: chỉ cặp ngoài cùng
+   * (khi batchDepth về 0 ở endBatch) mới chốt batch.
+   */
   beginBatch(): void {
-    if (!this.replaying && !this.batch) this.batch = [];
+    if (this.replaying) return;
+    this.batchDepth++;
+    if (this.batchOps === null) this.batchOps = [];
   }
 
-  /** Chốt đơn vị: 1 op → như push thường; ≥2 op → gói thành batch. */
   endBatch(): void {
-    const collected = this.batch;
-    this.batch = null;
-    if (!collected || this.replaying || collected.length === 0) return;
+    if (this.replaying || this.batchDepth === 0) return;
+    this.batchDepth--;
+    if (this.batchDepth > 0) return;
+    const collected = this.batchOps;
+    this.batchOps = null;
+    if (!collected || collected.length === 0) return;
     if (collected.length === 1) {
       this.commit(() => this.appendTo(this.ops, collected[0]));
       return;

@@ -213,4 +213,23 @@ describe('HistoryManager', () => {
     h.endBatch(); // thừa
     expect(h.serializeOps()).toEqual([create('A')]);
   });
+
+  it('bracket ngoài giữ 1 đơn vị dù trong có các cặp begin/end riêng (Xóa tất cả)', () => {
+    const h = new HistoryManager();
+    h.beginBatch(); // outer: removeAllObjects
+    h.beginBatch();
+    h.push(remove('A'));
+    h.push(remove('B'));
+    h.endBatch(); // factory.remove() #1 tự bọc
+    h.beginBatch();
+    h.push(remove('C'));
+    h.endBatch(); // factory.remove() #2 tự bọc
+    h.endBatch(); // outer
+
+    expect(h.serializeOps()).toHaveLength(1);
+    expect(h.serializeOps()[0].type).toBe('batch');
+    expect(h.appliedOps()).toHaveLength(3); // flatten 3 removes đang áp dụng
+    h.undo();
+    expect(h.appliedOps()).toHaveLength(0); // MỘT undo khôi phục tất cả
+  });
 });

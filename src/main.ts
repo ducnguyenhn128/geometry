@@ -11,6 +11,8 @@ import { TOOL_DESCRIPTORS } from './tools/registry';
 import { SelectionManager } from './tools/pointer-tool';
 import { installDragTracking } from './tools/drag-tracking';
 import { installKeyboardShortcuts } from './ui/shortcuts';
+import { ContextMenuUI } from './ui/context-menu';
+import type { MenuItem } from './ui/context-menu';
 import { ObjectListUI } from './ui/object-list';
 import { PropertyPanelUI } from './ui/property-panel';
 import { ToolbarUI } from './ui/toolbar';
@@ -35,6 +37,7 @@ declare global {
     __geoDraw?: {
       factory: GeometryFactory;
       history: HistoryManager;
+      selection: SelectionManager;
       projectToJson(): string;
       loadFromText(text: string, label: string): void;
     };
@@ -195,7 +198,11 @@ const loadFromText = (text: string, label: string): void => {
     activeTool?.cancel();
     selection.clear();
     factory.restoreRecords(project.records);
-    history.replaceAll([]);
+    // Gieo history bằng create-op của hình vừa mở để undo hành động đầu tiên
+    // quay về đúng TRẠNG THÁI ĐÃ MỞ thay vì board rỗng.
+    history.replaceAll(
+      project.records.map((record) => ({ type: 'create', record }) as HistoryOp),
+    );
     host.setStatus(`Đã mở ${project.records.length} đối tượng từ ${label}`);
   } catch (err) {
     const msg =
@@ -241,24 +248,114 @@ openInput.addEventListener('change', () => {
 $id<HTMLButtonElement>('saveBtn').addEventListener('click', saveProject);
 $id<HTMLButtonElement>('openBtn').addEventListener('click', openProjectDialog);
 
+// --- GĐ3-B4: hành động chung cho shortcuts + context menu ---
+const deleteSelectedObjects = (): void => {
+  if (selection.isEmpty) return;
+  selection.deleteSelected();
+  host.setStatus('Đã xóa đối tượng được chọn');
+};
+
+const duplicateSelectedObjects = (): void => {
+  if (selection.isEmpty) return;
+  const created = selection.duplicateSelected();
+  host.setStatus(
+    created.length > 0
+      ? `Đã nhân bản ${created.length} đối tượng`
+      : 'Chỉ nhân bản được điểm hoặc văn bản tự do',
+  );
+};
+
+const selectAllObjects = (): void => {
+  selectTool('pointer');
+  const els = factory
+    .getAllManaged()
+    .filter((m) => !factory.isGhost(m.element) && m.element.visProp.visible !== false)
+    .map((m) => m.element);
+  selection.set(els);
+  host.setStatus(els.length > 0 ? `Đã chọn ${els.length} đối tượng` : 'Không có gì để chọn');
+};
+
+const focusRenameInput = (): void => {
+  const input = document.querySelector<HTMLInputElement>('.property-panel .prop-input');
+  input?.focus();
+  input?.select();
+};
+
+const toggleVisibilityOfSelection = (): void => {
+  const els = selection.elements;
+  if (els.length === 0) return;
+  const hide = els[0].getAttribute('visible') !== false;
+  for (const el of els) factory.setStyle(el, { visible: !hide });
+  host.setStatus(hide ? `Đã ẩn ${els.length} đối tượng` : `Đã hiện ${els.length} đối tượng`);
+};
+
+const removeAllObjects = (): void => {
+  const total = factory.getAllManaged().length;
+  if (total === 0 || !window.confirm(`Xóa toàn bộ ${total} đối tượng?`)) return;
+  history.beginBatch();
+  try {
+    for (const m of [...factory.getAllManaged()]) factory.remove(m.element);
+  } finally {
+    history.endBatch();
+  }
+  host.setStatus(`Đã xóa tất cả (${total} đối tượng)`);
+};
+
+// --- GĐ3-B4: context menu trên canvas ---
+const contextMenu = new ContextMenuUI();
+
+canvasEl.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  const target = picker.pick(board.pointerWorldPosition(e));
+  const hit = target.point ?? target.object;
+  if (hit && !selection.isSelected(hit)) selection.set([hit]);
+  if (!hit) selection.clear();
+  const sel = selection.elements;
+
+  if (sel.length === 0) {
+    contextMenu.open(e.clientX, e.clientY, [
+      {
+        label: 'Chọn tất cả',
+        icon: 'fa-object-group',
+        shortcut: 'Ctrl+A',
+        action: () => selectAllObjects(),
+      },
+      { label: 'Phóng vừa màn hình', icon: 'fa-expand', action: () => board.zoomFit() },
+      {
+        label: 'Xóa tất cả…',
+        icon: 'fa-trash-can',
+        danger: true,
+        disabled: factory.getAllManaged().length === 0,
+        action: removeAllObjects,
+      },
+    ]);
+    return;
+  }
+
+  const hidden = sel[0].getAttribute('visible') === false;
+  const items: MenuItem[] = [
+    { label: 'Đổi tên…', icon: 'fa-pen', disabled: sel.length !== 1, action: focusRenameInput },
+    {
+      label: 'Nhân bản',
+      icon: 'fa-clone',
+      shortcut: 'Ctrl+D',
+      action: duplicateSelectedObjects,
+    },
+    {
+      label: hidden ? 'Hiện' : 'Ẩn',
+      icon: hidden ? 'fa-eye' : 'fa-eye-slash',
+      action: toggleVisibilityOfSelection,
+    },
+    { label: 'Xóa', icon: 'fa-trash-can', shortcut: 'Del', danger: true, action: deleteSelectedObjects },
+  ];
+  contextMenu.open(e.clientX, e.clientY, items);
+});
+
 installKeyboardShortcuts({
   getActiveTool: () => activeTool,
   selectTool,
-  deleteSelection: () => {
-    if (!selection.isEmpty) {
-      selection.deleteSelected();
-      host.setStatus('Đã xóa đối tượng được chọn');
-    }
-  },
-  duplicateSelection: () => {
-    if (selection.isEmpty) return;
-    const created = selection.duplicateSelected();
-    host.setStatus(
-      created.length > 0
-        ? `Đã nhân bản ${created.length} đối tượng`
-        : 'Chỉ nhân bản được điểm hoặc văn bản tự do',
-    );
-  },
+  deleteSelection: deleteSelectedObjects,
+  duplicateSelection: duplicateSelectedObjects,
   cancelActiveTool: () => {
     activeTool?.cancel();
     selection.clear();
@@ -267,6 +364,7 @@ installKeyboardShortcuts({
   redo: performRedo,
   save: () => saveProject(),
   open: () => openProjectDialog(),
+  selectAll: () => selectAllObjects(),
 });
 
 gridBtnHandler();
@@ -322,6 +420,7 @@ function zoomHandlers(): void {
 window.__geoDraw = {
   factory,
   history,
+  selection,
   projectToJson: (): string =>
     JSON.stringify(serializeProject(factory.getAllManaged().map((m) => m.record))),
   loadFromText,

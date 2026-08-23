@@ -230,8 +230,8 @@ const run = async () => {
   const jsonAfter = await page.evaluate(() => window.__geoDraw.projectToJson());
   ok(norm(jsonAfter) === norm(jsonBefore), 'Save→load không tái tạo đúng 100% records');
   const hOpen = await hist();
-  ok(!hOpen.canUndo && !hOpen.canRedo, 'Sau khi mở, history phải reset về rỗng');
-  console.log('Save/Open .json tái tạo 100% records + history reset OK');
+  ok(hOpen.canUndo && !hOpen.canRedo, 'Sau khi mở: history = baseline create-ops (undo về trạng thái đã mở)');
+  console.log('Save/Open .json tái tạo 100% records + history baseline OK');
 
   // Tệp hỏng → báo lỗi status, hình giữ nguyên
   await page.evaluate(() => window.__geoDraw.loadFromText('{không phải json', 'hỏng.json'));
@@ -249,6 +249,88 @@ const run = async () => {
   await page.waitForTimeout(400);
   ok(ctrlSaved, 'Ctrl+S không tải tệp');
   console.log('Ctrl+S tải tệp OK');
+
+  // --- 10. Context menu ---
+  box = await page.locator('#jxgbox').boundingBox();
+
+  // Định vị mục menu theo label span (button còn chứa kbd shortcut nên
+  // :text-is trên button sẽ không khớp)
+  const menuItem = (text) =>
+    page
+      .locator('.context-menu-item')
+      .filter({ has: page.locator(`.context-menu-label:text-is("${text}")`) });
+
+  const openMenuAt = async (x, y) => {
+    await page.mouse.click(x, y, { button: 'right' });
+    await page.waitForSelector('.context-menu:not([hidden])');
+  };
+
+  // 10a. Right-click lên điểm B → Xóa qua menu → cascade → undo trọn đơn vị
+  const ptB2 = (await managed()).find((p) => p.name === 'B');
+  await openMenuAt(box.x + ptB2.scr[0], box.y + ptB2.scr[1]);
+  ok(await menuItem('Xóa').isVisible(), 'Menu phần tử thiếu mục Xóa');
+  await menuItem('Xóa').click();
+  await page.waitForTimeout(200);
+  let cnt = (await managed()).length;
+  ok(cnt === 2, `Menu Xóa phải cascade B+đoạn về 2, nhận ${cnt}`);
+  await page.keyboard.press('Control+z');
+  cnt = (await managed()).length;
+  ok(cnt === 4, `Undo sau menu-Xóa phải đủ 4, nhận ${cnt}`);
+  console.log('Context menu Xóa + cascade + undo OK');
+
+  // 10b. Right-click canvas trống → Chọn tất cả; Esc đóng menu
+  await openMenuAt(box.x + box.width * 0.9, box.y + box.height * 0.92);
+  await page.keyboard.press('Escape');
+  ok(await page.locator('.context-menu').isHidden(), 'Esc phải đóng menu');
+  await openMenuAt(box.x + box.width * 0.9, box.y + box.height * 0.92);
+  await menuItem('Chọn tất cả').click();
+  const selCount = await page.evaluate(() => window.__geoDraw.selection.elements.length);
+  ok(selCount === 4, `Chọn tất cả phải chọn 4, nhận ${selCount}`);
+  console.log('Context menu Chọn-tất-cả + Esc đóng OK');
+
+  // 10c. Ctrl+A đường phím
+  await page.mouse.click(box.x + box.width * 0.05, box.y + box.height * 0.95);
+  await page.keyboard.press('Control+a');
+  const selCount2 = await page.evaluate(() => window.__geoDraw.selection.elements.length);
+  ok(selCount2 === 4, `Ctrl+A phải chọn 4, nhận ${selCount2}`);
+  console.log('Ctrl+A chọn tất cả OK');
+
+  // 10d. Ẩn đoạn qua menu (right-click giữa đoạn BC)
+  const segScr = await page.evaluate(() => {
+    const f = window.__geoDraw.factory;
+    const seg = f.getAllManaged().find((x) => x.record.elType === 'segment');
+    window.__testSegUid = seg.uid;
+    const p1 = f.getElementById(seg.record.parentIds[0]);
+    const p2 = f.getElementById(seg.record.parentIds[1]);
+    return [
+      (p1.coords.scrCoords[1] + p2.coords.scrCoords[1]) / 2,
+      (p1.coords.scrCoords[2] + p2.coords.scrCoords[2]) / 2,
+    ];
+  });
+  await openMenuAt(box.x + segScr[0], box.y + segScr[1]);
+  await menuItem('Ẩn').click();
+  await page.waitForTimeout(150);
+  const visState = await page.evaluate(() =>
+    window.__geoDraw.factory.getElementById(window.__testSegUid).getAttribute('visible'),
+  );
+  ok(visState === false, 'Ẩn qua menu thất bại');
+  await page.evaluate(() => {
+    const el = window.__geoDraw.factory.getElementById(window.__testSegUid);
+    window.__geoDraw.factory.setStyle(el, { visible: true });
+  });
+  console.log('Context menu Ẩn đối tượng OK');
+
+  // 10e. Xóa tất cả (confirm accept) → MỘT undo phục hồi đủ 4
+  await openMenuAt(box.x + box.width * 0.9, box.y + box.height * 0.92);
+  page.once('dialog', (d) => d.accept());
+  await menuItem('Xóa tất cả…').click();
+  await page.waitForTimeout(250);
+  cnt = (await managed()).length;
+  ok(cnt === 0, `Xóa tất cả phải về rỗng, nhận ${cnt}`);
+  await page.keyboard.press('Control+z');
+  cnt = (await managed()).length;
+  ok(cnt === 4, `Undo Xóa-tất-cả phải khôi phục 4, nhận ${cnt}`);
+  console.log('Context menu Xóa-tất-cả = 1 đơn vị undo OK');
 
   await page.screenshot({ path: 'docs/e2e-history.png' });
   await browser.close();

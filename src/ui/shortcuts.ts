@@ -11,6 +11,7 @@ export interface ShortcutHandlers {
   redo(): void;
   save(): void;
   open(): void;
+  selectAll(): void;
 }
 
 export const installKeyboardShortcuts = (handlers: ShortcutHandlers): void => {
@@ -65,6 +66,11 @@ export const installKeyboardShortcuts = (handlers: ShortcutHandlers): void => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {
       e.preventDefault();
       handlers.open();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      handlers.selectAll();
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;

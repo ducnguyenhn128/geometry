@@ -132,16 +132,21 @@ undo()/redo()
 
 **Kết quả:** tsc/eslint/vitest (39/39)/build sạch; e2e history+smoke+construct pass.
 
-### B4 — Context menu hoàn chỉnh ⬜
-**File:** `src/ui/context-menu.ts` (mới), sửa `pointer-tool.ts`, `styles/app.css`.
+### B4 — Context menu hoàn chỉnh ✅
+**File:** `src/ui/context-menu.ts` (mới), sửa `ui/shortcuts.ts`, `main.ts`, `styles/app.css`.
 
-- [ ] Handler `contextmenu` trên `#jxgbox`, preventDefault; xác định target qua picker: phần tử đơn / selection nhiều / canvas trống
-- [ ] Menu ngữ cảnh:
-  - Trên phần tử/selection: Xóa (Del) · Nhân bản (Ctrl+D, chỉ điểm/text) · Đổi tên (focus input property panel) · Ẩn/Hiện · Thuộc tính
-  - Canvas trống: Chọn tất cả (**Ctrl+A** — shortcut mới) · Phóng vừa màn hình · Xóa tất cả (confirm)
-- [ ] CSS: absolute, clamp trong viewport; đóng khi click ngoài / Esc / resize / đổi tool / undo-redo
+- [x] `ContextMenuUI`: fixed-position, clamp viewport, tự đóng khi click ngoài / Esc (capture, chặn lan tới shortcuts) / resize
+- [x] Menu phần tử/selection: Đổi tên… (single) · Nhân bản Ctrl+D · Ẩn/Hiện (toggle cả selection) · Xóa Del (danger). Canvas trống: Chọn tất cả Ctrl+A · Phóng vừa màn hình · Xóa tất cả… (confirm, danger)
+- [x] Hành động dùng chung được tách ra cho shortcuts + menu (delete/duplicate/selectAll); right-click chọn đúng target (hit → select; trống → clear); Ctrl+A mới trong shortcuts
+- [x] 2 bug sửa khi nghiệm thu:
+  - `.context-menu{display:flex}` đè attr `[hidden]` của UA → thêm `.context-menu[hidden]{display:none}`
+  - Batch lồng nhau: begin/end của `factory.remove()` đóng nhầm bracket ngoài ("Xóa tất cả" tách nhiều đơn vị undo) → chuyển sang **đếm độ sâu, chỉ bracket ngoài cùng commit**
+- [x] **Sửa thiết kế kèm theo**: sau load file, history gieo baseline create-ops → undo hành động đầu tiên quay về đúng trạng thái đã mở (trước đó undo đầu quét sạch về rỗng)
+- [x] e2e: Xóa qua menu cascade+undo · Chọn tất cả/Ctrl+A · Esc đóng · Ẩn · Xóa-tất-cả = 1 đơn vị undo
 
-**Xong khi:** mọi thao tác menu đúng như phím tắt tương ứng; không menu mặc định trình duyệt trên canvas.
+**Kết quả:** tsc/eslint/vitest (40/40)/build sạch; e2e history+smoke+construct pass.
+
+### B5 — Export PNG/SVG ⬜
 
 ### B5 — Export PNG/SVG
 **File:** `src/io/image-export.ts` (mới), sửa `index.html`, `main.ts`.
