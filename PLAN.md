@@ -3,6 +3,8 @@
 > **Trạng thái:** 🔨 Đang triển khai — cập nhật tiến độ ngay trong file này sau mỗi phiên làm việc.
 >
 > Legend: ⬜ chưa làm · 🔨 đang làm · ✅ xong · ⏸ tạm dừng
+>
+> **Tiến độ tổng:** GĐ0 ✅ → GĐ1 tiếp theo
 
 ## 1. Mục tiêu
 
@@ -76,15 +78,21 @@ src/
 
 ## 5. Các giai đoạn & tiến độ
 
-### GĐ0 — Scaffold 🔨
+### GĐ0 — Scaffold ✅
 - [x] Lưu PLAN.md
-- [ ] git repo mới, commit nguyên trạng prototype
-- [ ] Chuyển prototype sang `docs/prototype/`
-- [ ] Init Vite + TS strict + Vitest + ESLint/Prettier + JSXGraph
-- [ ] `engine/board.ts`: wrapper initBoard — grid, axes, pan (drag/middle), zoom wheel tới con trỏ, toggle snap/grid
-- [ ] Shell HTML tối giản tái sử dụng design cũ (header/canvas/status bar)
-- [ ] Kiểm chứng: `tsc --noEmit`, `vite build`, `vitest run` sạch
-- **Nghiệm thu:** `npm run dev` hiện canvas JSXGraph pan/zoom mượt.
+- [x] git repo mới, commit nguyên trạng prototype
+- [x] Chuyển prototype sang `docs/prototype/` (thư mục `assets/` rỗng → đã xóa)
+- [x] Init Vite 8 + TS strict + Vitest + ESLint/Prettier + JSXGraph 1.13.2
+- [x] `engine/board.ts`: wrapper initBoard — grid, axes, pan (Shift+drag), zoom wheel tới con trỏ, toggle snap/grid/axes, pointerWorldPosition (snap theo bước lưới)
+- [x] Shell HTML tối giản tái sử dụng design cũ (header/canvas/status bar/sidebar placeholder)
+- [x] Kiểm chứng: `tsc --noEmit`, `vite build`, `vitest run`, `eslint` sạch; smoke test preview server HTTP 200
+- **Nghiệm thu:** đạt — dev/preview chạy, canvas JSXGraph pan/zoom hoạt động.
+
+Ghi chú kỹ thuật GĐ0:
+- d.ts của JSXGraph khai thiếu một số API (`zoomAllPoints` có sẵn, `defaultAxes` cần cast sang element, board attr `snapToGrid` không có trong type) → các cast được cô lập trong `board.ts`.
+- Package jsxgraph không export css qua field `exports` → copy `jsxgraph.css` vào `src/styles/`.
+- Grid của JSXGraph gồm 2 curve `elType: 'grid'` (major/minor) → toggle visibility phải duyệt cả hai.
+- Board không phát event `'update'` → hiển thị % zoom tự cập nhật qua wheel listener + nút zoom.
 
 ### GĐ1 — Tools cơ bản ⬜
 - Factory + auto-label A, B, C…
@@ -129,3 +137,4 @@ src/
 | Ngày | Việc done | Ghi chú |
 |---|---|---|
 | 2026-08-23 | Chốt plan, lưu PLAN.md | Bắt đầu GĐ0 |
+| 2026-08-23 | **GĐ0 xong**: git repo, prototype → docs/prototype, Vite+TS+Vitest+ESLint+JSXGraph, GeoBoard wrapper, shell HTML/CSS | tsc/vitest/eslint/build sạch; smoke test preview 200. Bước tiếp: GĐ1 tools cơ bản |
