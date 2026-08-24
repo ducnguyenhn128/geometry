@@ -88,26 +88,3 @@ export const TYPE_LABELS_VI: Record<GeoElementType, string> = {
   measurement: 'Số đo',
   tickmark: 'Dấu bằng',
 };
-
-export const TYPE_ICONS: Record<GeoElementType, string> = {
-  point: 'fa-circle-dot',
-  glider: 'fa-circle-dot',
-  intersection: 'fa-circle-plus',
-  segment: 'fa-minus',
-  line: 'fa-grip-lines',
-  ray: 'fa-arrow-right-long',
-  circle: 'fa-circle-notch',
-  arc: 'fa-archway',
-  polygon: 'fa-draw-polygon',
-  angle: 'fa-angle-left',
-  text: 'fa-font',
-  // GĐ2
-  midpoint: 'fa-circle-dot',
-  perpendicular: 'fa-arrows-turn-right',
-  perpbisector: 'fa-arrows-turn-right',
-  parallel: 'fa-grip-lines',
-  bisector: 'fa-arrows-split-up-and-left',
-  tangent: 'fa-hand-point-right',
-  measurement: 'fa-ruler',
-  tickmark: 'fa-equals',
-};

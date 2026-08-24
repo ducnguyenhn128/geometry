@@ -51,6 +51,12 @@ declare global {
       pickAt(x: number, y: number): { target: string; ms: number };
       /** Debug/perf: đổi tọa độ màn hình (px trong #jxgbox) sang thế giới */
       screenToWorld(sx: number, sy: number): { x: number; y: number };
+      /** Debug/e2e GĐ6: mức zoom hiện tại (1 = 100%) */
+      boardZoom(): number;
+      /** Debug/e2e GĐ6: bề rộng khung nhìn tính theo đơn vị thế giới */
+      viewSpan(): number;
+      /** Debug: truy cập GeoBoard wrapper (zoom trace, test...) */
+      board: GeoBoard;
     };
   }
 }
@@ -520,11 +526,8 @@ function zoomHandlers(): void {
     board.zoomFit();
     updateZoomDisplay();
   });
-  document.getElementById('jxgbox')?.addEventListener(
-    'wheel',
-    () => requestAnimationFrame(updateZoomDisplay),
-    { passive: true },
-  );
+  // GĐ6: mọi đường zoom (scroll tại con trỏ, nút ±, Fit) đều phát onZoomChanged.
+  board.onZoomChanged(() => updateZoomDisplay());
   updateZoomDisplay();
 }
 
@@ -549,6 +552,12 @@ window.__geoDraw = {
       clientY: rect.top + sy,
     } as MouseEvent);
   },
+  boardZoom: (): number => board.getZoomFactor(),
+  viewSpan: (): number => {
+    const bb = board.jxgBoard.getBoundingBox();
+    return bb[2] - bb[0];
+  },
+  board,
 };
 
 selectTool('pointer');

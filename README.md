@@ -11,6 +11,10 @@ Kèm preview biên dịch ngay trong app (chế độ tọa độ).
 - **Dựng**: giao điểm, trung điểm, trung trực, vuông góc, đường cao, song song,
   phân giác, tiếp tuyến (ngoài vòng → 2 tuyến; trên vòng → 1; trong vòng → báo lỗi thân thiện).
 - **Đo & ký hiệu**: số đo góc, độ dài đoạn, dấu góc vuông, dấu bằng cạnh (tick marks).
+- **Icon kiểu GeoGebra**: toàn bộ 19 tool + panel đối tượng dùng SVG tự vẽ mô tả đúng
+  phép dựng (đầu vào xám / kết quả xanh) — hoạt động cả offline, không cần CDN.
+- **Zoom**: lăn chuột = phóng to/thu nhỏ **ngay tại con trỏ** (như GeoGebra), hỗ trợ
+  Ctrl+lăn (pinch trackpad); kèm nút ±/Fit và hiển thị % zoom.
 - **Smart-pick kiểu GeoGebra**: ưu tiên điểm có sẵn → giao điểm tiềm năng → bám đối tượng;
   kéo điểm lan truyền đúng đồ thị phụ thuộc.
 - **Undo/redo đầy đủ** (Ctrl+Z/Y) — kể cả xóa cascade; lưu/mở dự án `.json`; export SVG/PNG.
@@ -66,21 +70,22 @@ Phím tool (bấm phím thường, đọc trực tiếp từ `src/tools/registry
 
 Lệnh chung: `Ctrl+Z` hoàn tác · `Ctrl+Y` làm lại · `Ctrl+S` lưu dự án · `Ctrl+O` mở dự án ·
 `Ctrl+D` nhân bản · `Ctrl+A` chọn tất cả · `Delete` xóa chọn · `Esc` hủy thao tác đang dở /
-đóng menu · `Enter` chốt đa giác/góc. Trên canvas: Shift+kéo = pan, lăn chuột = zoom,
-kéo phải chuột phải = context menu.
+đóng menu · `Enter` chốt đa giác/góc. Trên canvas: Shift+kéo = pan, lăn chuột = zoom tại
+con trỏ (Ctrl+lăn = pinch trackpad), kéo phải chuột phải = context menu.
 
 ## Kiến trúc tóm tắt
 
 Chi tiết đầy đủ trong [`PLAN.md`](PLAN.md). Cấu trúc `src/`:
 
 ```
-engine/   board.ts (wrapper JSXGraph), factory.ts (mọi tạo/xóa/sửa đi qua đây),
+engine/   board.ts (wrapper JSXGraph, wheel-zoom tại con trỏ), factory.ts (mọi tạo/xóa/sửa đi qua đây),
           history.ts (op-log replay-rebuild cho undo/redo/save), naming.ts (pool tên A,B,C…)
 tools/    base-tool.ts (state machine nhiều bước), registry.ts (19 tool), picker.ts
           (smart-pick có prefilter O(k²)), preview.ts (overlay nháp)
 tikz/     exporter hàm thuần (records+resolver) · mappings · options — 2 chế độ macro/coordinate
 io/       project-io (.json), image-export (SVG/PNG)
-ui/       toolbar, object-list, property-panel, context-menu, tikz-panel, shortcuts
+ui/       toolbar, object-list, property-panel, context-menu, tikz-panel, shortcuts,
+          icons/ (bộ SVG tool tự vẽ kiểu GeoGebra — không phụ thuộc Font Awesome)
 ```
 
 Nguyên tắc chính:
@@ -100,7 +105,8 @@ Nguyên tắc chính:
 - Preview dùng [@rod2ik/tikzjax](https://github.com/rod2ik/tikzjax) (**GPL-3.0**) qua
   **lazy-load CDN lúc bấm "Biên dịch"** — không bundle vào dist, không ảnh hưởng giấy phép
   phần còn lại của app. Offline hoặc CDN chặn → hiện thông báo lỗi, copy/download vẫn dùng được.
-- Font Awesome load qua CDN lúc runtime — offline icon mất nhưng app vẫn chạy đầy đủ.
+- Font Awesome load qua CDN chỉ còn dùng cho icon chrome (header/panel/menu); icon tool
+  vẽ + panel đối tượng là **SVG inline** — app dùng được đầy đủ khi offline.
 
 ## Roadmap (hoãn từ GĐ5)
 

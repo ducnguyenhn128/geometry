@@ -1,4 +1,5 @@
 import { TOOL_DESCRIPTORS } from '../tools/registry';
+import { toolIconSvg } from './icons/tool-icons';
 
 export class ToolbarUI {
   private buttons = new Map<string, HTMLButtonElement>();
@@ -16,7 +17,8 @@ export class ToolbarUI {
       btn.className = 'tool-btn';
       btn.title = `${desc.title} (${desc.shortcut.toUpperCase()})`;
       btn.dataset.tool = desc.id;
-      btn.innerHTML = `<i class="fas ${desc.icon}"></i>`;
+      btn.setAttribute('aria-label', desc.title);
+      btn.innerHTML = toolIconSvg(desc.id);
       btn.addEventListener('click', () => this.onSelect(desc.id));
       this.container.appendChild(btn);
       this.buttons.set(desc.id, btn);

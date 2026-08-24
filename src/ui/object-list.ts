@@ -1,6 +1,7 @@
 import type JXG from 'jsxgraph';
 import type { GeometryFactory } from '../engine/factory';
-import { TYPE_ICONS, TYPE_LABELS_VI } from '../engine/types';
+import { TYPE_LABELS_VI } from '../engine/types';
+import { elTypeIconSvg } from './icons/tool-icons';
 
 export class ObjectListUI {
   private listEl: HTMLElement;
@@ -45,8 +46,9 @@ export class ObjectListUI {
       row.className = 'object-row';
       row.dataset.uid = m.uid;
 
-      const icon = document.createElement('i');
-      icon.className = `fas ${TYPE_ICONS[m.record.elType] ?? 'fa-shape'}`;
+      const icon = document.createElement('span');
+      icon.className = 'object-icon';
+      icon.innerHTML = elTypeIconSvg(m.record.elType);
 
       const label = document.createElement('span');
       label.className = 'object-name';

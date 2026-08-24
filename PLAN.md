@@ -4,7 +4,7 @@
 >
 > Legend: ⬜ chưa làm · 🔨 đang làm · ✅ xong · ⏸ tạm dừng
 >
-> **Tiến độ tổng:** GĐ0–GĐ4 ✅ → **GĐ5 ✅ HOÀN TẤT** (2026-08-24)
+> **Tiến độ tổng:** GĐ0–GĐ4 ✅ → GĐ5 ✅ → **GĐ6 ✅ HOÀN TẤT** (2026-08-24)
 
 ## 1. Mục tiêu
 
@@ -167,6 +167,31 @@ Ghi chú kỹ thuật GĐ5 (chi tiết trong `planGD5.md`, `docs/perf-GD5.md`):
 - `__geoDraw` thêm `pickAt(x,y)` (perf script) + `screenToWorld(sx,sy)`; perf-check đo
   p50/p95/max pick, rAF-delta khi kéo, save/load/undo, tham số `--objects`.
 
+### GĐ6 — Icon SVG kiểu GeoGebra + Zoom bằng scroll chuột ✅
+- Plan chi tiết: **`planGD6.md`** (2 tính năng chốt với user: icon hình vẽ + scroll-zoom)
+- **(1) Icon**: bộ SVG inline 24×24 tự vẽ kiểu GeoGebra cho đủ 19 tool + 19 elType
+  (panel Đối tượng) — đầu vào xám / kết quả xanh, không phụ thuộc Font Awesome CDN
+  cho phần vẽ; `.tool-btn.active` đổi nền tint + viền để icon đa màu vẫn rõ.
+- **(2) Zoom**: lăn chuột = zoom TẠI CON TRỎ (chuột + Ctrl+wheel pinch trackpad),
+  chặn trang cuộn theo; % zoom cập nhật qua `onZoomChanged`; tắt built-in legacy
+  `zoom.wheel` của JSXGraph (trước đây phải Shift+scroll vì `needShift:true` mặc định).
+- **Tiến độ:** B0–B5 ✅ toàn bộ
+- **Nghiệm thu:** đạt — 19/19 icon riêng biệt không trùng; drift điểm-dưới-con-trỏ
+  8.75e-3 (≈0.05% span); offline chặn CDN vẫn đủ icon; tsc/eslint/vitest 97/build sạch;
+  7/7 e2e cũ + e2e-gd6 + perf-check --assert pass.
+
+Ghi chú kỹ thuật GĐ6 (chi tiết + 3 bug thật trong `planGD6.md`):
+- `setBoundingBox(bb, keep)` KHÔNG truyền mode = `"reset"` (zoomX=1); nhánh
+  keepaspectratio pad khung về tâm khi aspect bb ≠ aspect pixel → điểm neo trôi.
+  Giải pháp: dựng bb từ khung nhìn hiển thị (4 góc màn hình → world, luôn đúng tỉ lệ
+  pixel) rồi `setBoundingBox(bb, true, 'update')`.
+- JSXGraph default `zoom.needShift:true` + listener legacy `mousewheel`/`DOMMouseScroll`
+  → scroll thường không zoom; tự viết handler chuẩn `wheel` (passive:false, preventDefault,
+  chuẩn hóa deltaMode, clamp bước 0.85–1.35 chống giật trackpad inertia, trần 1e±4).
+- Icon: palette thống nhất (input xám #94a3b8 / kết quả xanh #2563eb), helper
+  dot/mark/seg/rightAngle; unit test khóa "không 2 tool dùng chung icon" — nguyên nhân cũ là
+  glyph FA trùng (điểm=trung điểm, đường=song song, trung trực=vuông góc...).
+
 **Ước lượng tổng:** ~4–6 tuần (1 dev full-time).
 
 ## 6. Rủi ro & biện pháp
@@ -208,3 +233,7 @@ Ghi chú kỹ thuật GĐ5 (chi tiết trong `planGD5.md`, `docs/perf-GD5.md`):
 | 2026-08-24 | **GĐ5-B3 xong**: footer/badge sửa "GĐ2"→"v2"; `docs/bugbash-GD5.md` checklist đầy đủ (tự động hóa phần chưa có e2e qua `e2e-bugbash.mjs`) | **Bug thật**: lỗi thân thiện (tiếp tuyến điểm-trong, 3 điểm thẳng hàng ×3 tool) bị `reset()` đè bằng hint ở 4 tool → setStatus chuyển xuống sau reset. Checklist PASS hết sau fix |
 | 2026-08-24 | **GĐ5-B4 xong**: README.md (tiếng Việt) — tính năng, bắt đầu, e2e/perf commands, bảng phím tắt sinh từ registry.ts, kiến trúc, ghi chú TikZ/TikZJax GPL + môi trường kiểm chứng, roadmap hạng mục hoãn | — |
 | 2026-08-24 | **GĐ5-B5 xong — GĐ5 HOÀN TẤT, xong toàn bộ PLAN**: 7/7 e2e + perf-check --assert @150/@300 · vitest 94 · tsc/eslint/build sạch · perf đạt §2.3 · bug-bash pass hết | Ứng dụng đạt trạng thái release v2.0.0; hạng mục hoãn ghi rõ ở planGD5.md §4 + README roadmap |
+| 2026-08-24 | Chốt plan GĐ6 (`planGD6.md`) với user: SVG tự vẽ kiểu GeoGebra + scroll-zoom tại con trỏ + đồng bộ icon panel Đối tượng | Phát hiện then chốt: JSXGraph default `zoom.needShift:true` + listener legacy → scroll thường chưa từng zoom; `setBoundingBox` không mode = "reset" |
+| 2026-08-24 | **GĐ6-B0→B2 xong**: `src/ui/icons/tool-icons.ts` 19 icon tool + 19 elType (palette xám-đầu-vào/xanh-kết-quả), toolbar + object-list dùng SVG, xóa TYPE_ICONS FA, CSS active tint; unit test khóa đủ-đủ/không-trùng | e2e-gd6 xác nhận 19/19 nút SVG, 0 FA, không icon trùng; offline chặn CDN vẫn đủ icon |
+| 2026-08-24 | **GĐ6-B3 xong**: wheel-zoom tại con trỏ — handler chuẩn `wheel` (preventDefault, deltaMode, clamp bước, trần 1e±4), bb dựng từ khung nhìn hiển thị + `setBoundingBox(bb,true,'update')`, `onZoomChanged` cho % | 3 bug thật: setBoundingBox default mode "reset" (zoomX=1) + pad-về-tâm gây trôi neo; fy phải tính từ đỉnh (y thế giới hướng lên); screenToWorld nhận px tương đối — e2e truyền nhầm tuyệt đối |
+| 2026-08-24 | **GĐ6-B4→B5 xong — GĐ6 HOÀN TẤT**: e2e-gd6 pass (drift 8.75e-3 ≈ 0.05% span, % cập nhật, trang không cuộn, Ctrl+wheel OK); regression 7/7 e2e cũ + perf-check --assert pass; vitest 97; tsc/eslint/build sạch; README + PLAN.md cập nhật | Trace `setBoundingBox` trong trang chứng minh bb cuối khớp từng chữ số — công cụ debug `__geoDraw.board/boardZoom/viewSpan` giữ lại cho tương lai |
