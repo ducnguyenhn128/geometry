@@ -1,0 +1,36 @@
+\documentclass[border=5mm]{standalone}
+\usepackage[T5]{fontenc}
+\begin{document}
+\begin{tikzpicture}
+\definecolor{gdc1}{RGB}{22,163,74}
+\definecolor{gdc2}{RGB}{37,99,235}
+% --- Điểm P
+\coordinate (P) at (0,0);
+% --- Điểm Q
+\coordinate (Q) at (4,0);
+% --- Điểm R
+\coordinate (R) at (3,3);
+% --- Điểm S
+\coordinate (S) at (6,0);
+% --- Điểm T
+\coordinate (T) at (9,1);
+% --- Điểm U
+\coordinate (U) at (8,4);
+% --- Đa giác
+\draw[fill=gdc1,fill opacity=0.35] (P) -- (Q) -- (R) -- cycle;
+% --- Đa giác
+\draw[fill=gdc2,fill opacity=0.25] (S) -- (T) -- (U) -- cycle;
+\fill (P) circle (1.6pt);
+\fill (Q) circle (1.6pt);
+\fill (R) circle (1.6pt);
+\fill (S) circle (1.6pt);
+\fill (T) circle (1.6pt);
+\fill (U) circle (1.6pt);
+\node[left] at (-0.2705,-0.0721) {$P$};
+\node[below left] at (3.832,-0.224) {$Q$};
+\node[above left] at (2.7849,3.1793) {$R$};
+\node[below right] at (6.168,-0.224) {$S$};
+\node[right] at (9.279,0.9767) {$T$};
+\node[above right] at (8.2093,4.186) {$U$};
+\end{tikzpicture}
+\end{document}

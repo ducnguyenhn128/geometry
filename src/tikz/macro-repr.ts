@@ -143,7 +143,7 @@ export const strokeOpts = (ctx: Ctx, rec: CreationRecord): string => {
 /** Tùy chọn fill từ style (polygon/angle) — không có style thì bỏ trống. */
 export const fillOpts = (ctx: Ctx, rec: CreationRecord): string => {
   const st = styleOf(rec);
-  const color = styleColorName(ctx, st.fillColor);
+  const color = styleColorName(ctx, st.fillColor, { allowTheme: true });
   const opacity = typeof st.fillOpacity === 'number' ? st.fillOpacity : undefined;
   if (!color && opacity === undefined) return '';
   const parts: string[] = [];

@@ -287,6 +287,11 @@ body {
   padding: 0;
 }
 
+.color-swatch.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary);
+}
+
 /* Main layout */
 .main-content {
   display: flex;

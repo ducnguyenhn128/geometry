@@ -56,7 +56,7 @@ const strokeOptsCoord = (ctx: Ctx, rec: CreationRecord): string => {
 
 const fillOptsCoord = (ctx: Ctx, rec: CreationRecord): string => {
   const st = styleOf(rec);
-  const color = styleColorName(ctx, st.fillColor);
+  const color = styleColorName(ctx, st.fillColor, { allowTheme: true });
   const opacity = typeof st.fillOpacity === 'number' ? st.fillOpacity : undefined;
   return `[fill=${color ?? 'blue!20'},fill opacity=${fmtTikZNumber(opacity ?? 0.25)}]`;
 };

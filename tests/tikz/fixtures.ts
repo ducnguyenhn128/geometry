@@ -348,6 +348,19 @@ export const SHAPES: Record<string, ShapeDef> = {
     b.altitudeSegment(A, hA);
     b.angle(A, hA, C);
   },
+
+  '17-da-giac-to-mau': (b) => {
+    // GĐ10: tô màu toàn bộ diện tích — màu custom và cả hex theme (bypass
+    // suppression DEFAULT_COLORS cho fillColor).
+    const P = b.point('P', 0, 0);
+    const Q = b.point('Q', 4, 0);
+    const R = b.point('R', 3, 3);
+    b.polygon([P, Q, R], { fillColor: '#16a34a', fillOpacity: 0.35 });
+    const S = b.point('S', 6, 0);
+    const T = b.point('T', 9, 1);
+    const U = b.point('U', 8, 4);
+    b.polygon([S, T, U], { fillColor: '#2563eb', fillOpacity: 0.25 });
+  },
 };
 
 export const buildShape = (id: string): ShapeFixture => {

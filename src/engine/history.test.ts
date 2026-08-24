@@ -89,6 +89,19 @@ describe('HistoryManager', () => {
     expect(h2.serializeOps()).toHaveLength(3);
   });
 
+  it('GĐ10: style op liên tiếp cùng uid KHÔNG gộp — mỗi lần tô màu 1 bước undo', () => {
+    const h = new HistoryManager();
+    h.push(create('P'));
+    const fillRed: HistoryOp = { type: 'style', uid: 'P', style: { fillColor: '#dc2626' } };
+    const fillBlue: HistoryOp = { type: 'style', uid: 'P', style: { fillColor: '#2563eb' } };
+    h.push(fillRed);
+    h.push(fillBlue);
+    expect(h.serializeOps()).toEqual([create('P'), fillRed, fillBlue]);
+
+    h.undo(); // bỏ lần tô xanh
+    expect(h.appliedOps()).toEqual([create('P'), fillRed]);
+  });
+
   it('squash cặp create→remove cùng uid (giao điểm thăm dò)', () => {
     const h = new HistoryManager();
     h.push(create('tmp'));

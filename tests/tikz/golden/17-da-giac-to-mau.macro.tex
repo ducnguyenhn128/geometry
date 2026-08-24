@@ -1,0 +1,32 @@
+\documentclass[border=5mm]{standalone}
+\usepackage[T5]{fontenc}
+\usepackage{tkz-euclide}
+\begin{document}
+\begin{tikzpicture}
+\definecolor{gdc1}{RGB}{22,163,74}
+\definecolor{gdc2}{RGB}{37,99,235}
+% --- Điểm P
+\tkzDefPoint(0,0){P}
+% --- Điểm Q
+\tkzDefPoint(4,0){Q}
+% --- Điểm R
+\tkzDefPoint(3,3){R}
+% --- Điểm S
+\tkzDefPoint(6,0){S}
+% --- Điểm T
+\tkzDefPoint(9,1){T}
+% --- Điểm U
+\tkzDefPoint(8,4){U}
+% --- Đa giác
+\tkzDrawPolygon[fill=gdc1,fill opacity=0.35](P,Q,R)
+% --- Đa giác
+\tkzDrawPolygon[fill=gdc2,fill opacity=0.25](S,T,U)
+\tkzDrawPoints(P,Q,R,S,T,U)
+\tkzLabelPoint[left](P){$P$}
+\tkzLabelPoint[below left](Q){$Q$}
+\tkzLabelPoint[above left](R){$R$}
+\tkzLabelPoint[below right](S){$S$}
+\tkzLabelPoint[right](T){$T$}
+\tkzLabelPoint[above right](U){$U$}
+\end{tikzpicture}
+\end{document}

@@ -8,6 +8,10 @@ Kèm preview biên dịch ngay trong app (chế độ tọa độ).
 
 - **Vẽ**: điểm, đoạn thẳng, đường thẳng, tia, đường tròn (tâm–điểm / qua 3 điểm),
   cung qua 3 điểm, đa giác, góc, văn bản.
+- **Tô màu đa giác (GĐ10)**: hàng *Màu tô* trong panel thuộc tính đổ màu toàn bộ
+  diện tích tam giác/đa giác (kèm *Độ mờ tô*); tô lúc đang 0% tự nâng lên 25% để thấy
+  màu; multi-select tô đồng loạt; undo/redo từng lần tô; lưu cùng dự án `.json`;
+  export TikZ luôn phát `\definecolor` + `fill=` kể cả khi chọn đúng màu xanh theme.
 - **Mẫu hình có sẵn**: nút hình khối ở header chèn nhanh 3 hình chuẩn — tam giác nhọn
   nội tiếp (O) + 3 đường cao, tam giác vuông tại A + đường cao AH (tự zoom 200%),
   đường tròn (O,R) + 2 tia tiếp tuyến từ S — kèm dấu góc vuông ở chân cao; chèn =
@@ -54,6 +58,7 @@ node scripts/e2e-construct.mjs                                    # 8 phép dự
 node scripts/e2e-history.mjs                                      # undo/redo + save/load + export
 node scripts/e2e-undo-matrix.mjs                                  # ma trận 19 elType × undo từng bước
 node scripts/e2e-tikz.mjs                                         # panel TikZ + preview TikZJax
+node scripts/e2e-fill.mjs                                         # tô màu đa giác + undo/save/TikZ fill
 node scripts/e2e-responsive.mjs                                   # layout 375px & desktop
 node scripts/e2e-bugbash.mjs                                      # nhánh suy biến + edge cases
 node scripts/perf-check.mjs --objects=150 --assert                # benchmark pick/drag/load/undo

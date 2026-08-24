@@ -94,6 +94,7 @@ export class PropertyPanelUI {
       this.appendStrokeWidth([el]);
       this.appendDashStyle([el]);
     }
+    if (type === 'polygon') this.appendFillColor([el]);
     if (FILL_LIKE.includes(type)) this.appendFillOpacity([el]);
     if (type === 'segment') this.appendSegmentMeasurement(el, managed);
     if (type === 'angle') this.appendAngleMeasurement(el, managed);
@@ -106,6 +107,11 @@ export class PropertyPanelUI {
     this.root.appendChild(label);
     this.appendColorSwatches(els);
     this.appendVisibilityToggle(els);
+    const polyEls = els.filter((el) => {
+      const m = this.factory.findManaged(el);
+      return m !== undefined && m.record.elType === 'polygon';
+    });
+    if (polyEls.length > 0) this.appendFillColor(polyEls);
     const fontEls = els.filter((el) => {
       const managed = this.factory.findManaged(el);
       return managed !== undefined && FONT_LIKE.includes(managed.record.elType);
@@ -149,7 +155,7 @@ export class PropertyPanelUI {
       });
       row.appendChild(b);
     }
-    this.appendRow('Màu', [row]);
+    this.appendRow('Màu nét', [row]);
   }
 
   private appendVisibilityToggle(els: JXG.GeometryElement[]): void {
@@ -207,6 +213,37 @@ export class PropertyPanelUI {
       row.appendChild(b);
     }
     this.appendRow('Độ mờ tô', [row]);
+  }
+
+  /** Style đã ghi trong record (nguồn thật cho undo/reload/export) của el. */
+  private readRecordStyle(el: JXG.GeometryElement): Record<string, unknown> {
+    const managed = this.factory.findManaged(el);
+    return ((managed?.record.params.style as Record<string, unknown> | undefined) ?? {});
+  }
+
+  /** GĐ10: tô màu toàn bộ diện tích đa giác — swatch active theo màu hiện có. */
+  private appendFillColor(els: JXG.GeometryElement[]): void {
+    const current = this.readRecordStyle(els[0]).fillColor;
+    const row = document.createElement('div');
+    row.className = 'btn-row';
+    for (const color of COLORS) {
+      const b = document.createElement('button');
+      b.className = 'color-swatch';
+      b.style.background = color;
+      b.title = color;
+      b.classList.toggle('active', current === color);
+      b.addEventListener('click', () => {
+        for (const el of els) {
+          // Đang tô 0% thì nâng lên 25% kèm theo để màu thấy được
+          const patch: Record<string, unknown> = { fillColor: color };
+          if (this.readRecordStyle(el).fillOpacity === 0) patch.fillOpacity = 0.25;
+          this.factory.setStyle(el, patch);
+        }
+        this.render();
+      });
+      row.appendChild(b);
+    }
+    this.appendRow('Màu tô', [row]);
   }
 
   /** GĐ9: đọc cỡ chữ hiệu lực — delegate factory (điểm qua nhãn con, còn lại trực tiếp). */

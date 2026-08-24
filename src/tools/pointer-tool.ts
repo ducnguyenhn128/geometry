@@ -122,13 +122,11 @@ export class SelectionManager {
     this.savedStyles.set(el.id, saved);
 
     const isPoint = POINT_LIKE_TYPES.includes(el.elType ?? '');
+    // GĐ10: KHÔNG nhuộm fillColor khi highlight — miền tô giữ nguyên màu người
+    // dùng (nếu ghi đè thì đổi màu lúc đang chọn rồi bỏ chọn sẽ bị hoàn ngược).
     const attrs: Record<string, unknown> = isPoint
       ? { strokeColor: THEME.selection, fillColor: THEME.selection, size: (saved.size ?? 3) + 1 }
-      : {
-          strokeColor: THEME.selection,
-          strokeWidth: (saved.strokeWidth ?? 2) + 1,
-          ...(saved.fillColor ? { fillColor: THEME.selection } : {}),
-        };
+      : { strokeColor: THEME.selection, strokeWidth: (saved.strokeWidth ?? 2) + 1 };
     el.setAttribute(attrs as never);
   }
 

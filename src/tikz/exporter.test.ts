@@ -327,3 +327,49 @@ describe('exportTikZ — macro mode', () => {
     expect(code).not.toContain('tkz-euclide');
   });
 });
+
+describe('GĐ10 tô màu đa giác — fillColor luôn xuất kể cả hex theme', () => {
+  const filledTriangle = (style: Record<string, unknown>) => {
+    const { A, B, C, points, resolver } = triangle();
+    const poly = rec('polygon', [A.uid, B.uid, C.uid], style ? { style } : {});
+    return {
+      code: exportTikZ([...points.map((p) => p.rec), poly], resolver),
+      codeCoord: exportTikZ([...points.map((p) => p.rec), poly], resolver, {
+        mode: 'coordinate',
+      }),
+    };
+  };
+
+  it('macro: fillColor hex theme #2563eb vẫn \\definecolor + fill=gdcN', () => {
+    const { code } = filledTriangle({ fillColor: '#2563eb', fillOpacity: 0.25 });
+    expect(code).toContain('\\definecolor{gdc1}{RGB}{37,99,235}');
+    expect(code).toMatch(/\\tkzDrawPolygon\[fill=gdc1,fill opacity=0\.25\]\(A,B,C\)/);
+  });
+
+  it('macro: fillColor custom + chỉ opacity cũng xuất đúng', () => {
+    const { code } = filledTriangle({ fillOpacity: 0.12 });
+    expect(code).toMatch(/\\tkzDrawPolygon\[fill opacity=0\.12\]\(A,B,C\)/);
+  });
+
+  it('macro: polygon không style thì KHÔNG có tùy chọn fill (giữ hành vi cũ)', () => {
+    const { code } = filledTriangle({});
+    expect(code).toMatch(/\\tkzDrawPolygon\(A,B,C\)/);
+    expect(code).not.toContain('definecolor');
+  });
+
+  it('coordinate: fillColor theme-hex dùng gdcN chứ không rơi về blue!20', () => {
+    const { codeCoord } = filledTriangle({ fillColor: '#2563eb', fillOpacity: 0.25 });
+    expect(codeCoord).toContain('\\definecolor{gdc1}{RGB}{37,99,235}');
+    expect(codeCoord).toMatch(/\\draw\[fill=gdc1,fill opacity=0\.25\] \(A\) -- \(B\) -- \(C\) -- cycle;/);
+    expect(codeCoord).not.toContain('blue!20');
+  });
+
+  it('regression: strokeColor hex theme vẫn bị suppression như trước', () => {
+    const { A, B, points, resolver } = triangle();
+    const seg = rec('segment', [A.uid, B.uid], { style: { strokeColor: '#2563eb' } });
+    const code = exportTikZ([...points.map((p) => p.rec), seg], resolver);
+    expect(code).toContain('\\tkzDrawSegment(A,B)');
+    expect(code).not.toContain('definecolor');
+    expect(code).not.toContain('[color=');
+  });
+});

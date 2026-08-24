@@ -49,14 +49,19 @@ export const styleOf = (rec: CreationRecord): Record<string, unknown> =>
 export const isVisible = (rec: CreationRecord): boolean =>
   styleOf(rec).visible !== false;
 
-/** Đăng ký hex thành màu xcolor có tên; trả undefined với hex mặc định/hỏng. */
+/**
+ * Đăng ký hex thành màu xcolor có tên; trả undefined với hex mặc định/hỏng.
+ * `allowTheme`: bỏ qua suppression hex theme — dùng cho MÀU TÔ, vì giá trị
+ * nằm trong `params.style` là chủ ý của người dùng (không phải default tạo mới).
+ */
 export const styleColorName = (
   ctx: Ctx,
   value: unknown,
+  opts?: { allowTheme?: boolean },
 ): string | undefined => {
   if (typeof value !== 'string' || !HEX_RE.test(value)) return undefined;
   const hex = value.toLowerCase();
-  if (DEFAULT_COLORS.includes(hex)) return undefined;
+  if (!opts?.allowTheme && DEFAULT_COLORS.includes(hex)) return undefined;
   const existing = ctx.colorNames.get(hex);
   if (existing) return existing;
   const r = parseInt(hex.slice(1, 3), 16);

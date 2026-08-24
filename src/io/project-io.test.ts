@@ -62,6 +62,22 @@ describe('parseProjectFile', () => {
     const json = JSON.stringify(serializeProject(src));
     expect(parseProjectFile(json).records).toEqual(src);
   });
+
+  it('GĐ10: round-trip giữ params.style.fillColor/fillOpacity của đa giác', () => {
+    const poly: CreationRecord = {
+      uid: 'p1',
+      elType: 'polygon',
+      jxgType: 'polygon',
+      parentIds: ['a', 'b', 'c'],
+      params: { style: { fillColor: '#16a34a', fillOpacity: 0.25 } },
+    };
+    const json = JSON.stringify(serializeProject([rec('a'), rec('b'), rec('c'), poly]));
+    const loaded = parseProjectFile(json).records;
+    expect(loaded[3].params.style).toEqual({
+      fillColor: '#16a34a',
+      fillOpacity: 0.25,
+    });
+  });
 });
 
 describe('fontScale (GĐ9)', () => {
