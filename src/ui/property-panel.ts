@@ -1,4 +1,5 @@
 import type JXG from 'jsxgraph';
+import { FONT_SIZE_MAX, FONT_SIZE_MIN } from '../engine/factory';
 import type { GeometryFactory } from '../engine/factory';
 import type { SelectionManager } from '../tools/pointer-tool';
 import type { GeoElementType, ManagedElement } from '../engine/types';
@@ -19,8 +20,6 @@ const CURVE_LIKE: GeoElementType[] = [
 const FILL_LIKE: GeoElementType[] = ['polygon', 'circle', 'angle'];
 /** Đối tượng có chữ trên canvas — hỗ trợ đổi cỡ chữ (GĐ7). */
 const FONT_LIKE: GeoElementType[] = [...POINT_LIKE, 'text', 'measurement'];
-const FONT_MIN = 8;
-const FONT_MAX = 36;
 const COLORS = ['#2563eb', '#dc2626', '#16a34a', '#f59e0b', '#7c3aed', '#0f172a'];
 const DASH_OPTIONS: [number, string][] = [
   [0, 'Liền'],
@@ -210,16 +209,9 @@ export class PropertyPanelUI {
     this.appendRow('Độ mờ tô', [row]);
   }
 
-  /** GĐ7: cỡ chữ — nhóm điểm đọc/ghi qua element nhãn con, text/measurement trực tiếp. */
+  /** GĐ9: đọc cỡ chữ hiệu lực — delegate factory (điểm qua nhãn con, còn lại trực tiếp). */
   private readFontSize(el: JXG.GeometryElement): number {
-    const managed = this.factory.findManaged(el);
-    if (managed && POINT_LIKE.includes(managed.record.elType)) {
-      const label = (el as unknown as { label?: JXG.GeometryElement }).label;
-      const v = label?.getAttribute('fontSize');
-      return typeof v === 'number' ? v : 13;
-    }
-    const v = el.getAttribute('fontSize');
-    return typeof v === 'number' ? v : 14;
+    return this.factory.readFontSize(el);
   }
 
   private appendFontSize(els: JXG.GeometryElement[]): void {
@@ -235,7 +227,10 @@ export class PropertyPanelUI {
       b.title = title;
       b.innerHTML = `<i class="fas ${delta < 0 ? 'fa-minus' : 'fa-plus'}"></i>`;
       b.addEventListener('click', () => {
-        const next = Math.min(FONT_MAX, Math.max(FONT_MIN, this.readFontSize(els[0]) + delta));
+        const next = Math.min(
+          FONT_SIZE_MAX,
+          Math.max(FONT_SIZE_MIN, this.readFontSize(els[0]) + delta),
+        );
         if (next === this.readFontSize(els[0])) return;
         for (const el of els) this.factory.setStyle(el, { fontSize: next });
         value.textContent = `${next}`;

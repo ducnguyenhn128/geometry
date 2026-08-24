@@ -2,7 +2,7 @@ import './styles/jsxgraph.css';
 import './styles/app.css';
 import type JXG from 'jsxgraph';
 import { GeoBoard } from './engine/board';
-import { GeometryFactory } from './engine/factory';
+import { FONT_SCALE_PRESETS, GeometryFactory } from './engine/factory';
 import { HistoryManager } from './engine/history';
 import { NameRegistry } from './engine/naming';
 import { SmartPicker } from './tools/picker';
@@ -49,6 +49,8 @@ declare global {
       selection: SelectionManager;
       projectToJson(): string;
       loadFromText(text: string, label: string): void;
+      /** Debug/e2e GĐ9: hệ số cỡ chữ tổng thể (1 = 100%) */
+      fontScale(): number;
       exportTikZ(options?: Partial<ExportOptions>): string;
       /** Debug/perf: pick tại tọa độ thế giới, trả tóm tắt target + thời gian (ms) */
       pickAt(x: number, y: number): { target: string; ms: number };
@@ -167,6 +169,9 @@ canvasEl.addEventListener('pointerdown', (e) => {
   const hitEmpty =
     !target.point && !target.intersection && !target.object;
   if (activeToolId === 'pointer' && hitEmpty && !e.shiftKey) {
+    // GĐ9: bấm vào NHÃN ĐIỂM — để JSXGraph tự kéo nhãn (ignoreLabels:false),
+    // không mở pan và không deselect.
+    if (picker.pickLabelAt(e)) return;
     // Vẫn gọi onPress để giữ hành vi cũ (bấm vùng trống = bỏ chọn),
     // rồi mở phiên pan — nhả ngay không kéo thì không có gì đổi.
     activeTool.onPress(target, { shift: false });
@@ -301,7 +306,13 @@ const loadFromText = (text: string, label: string): void => {
     const project = parseProjectFile(text);
     activeTool?.cancel();
     selection.clear();
+    // GĐ9: đặt default cỡ chữ tổng thể TRƯỚC khi dựng lại record — record
+    // thiếu style.fontSize vẫn ra đúng cỡ nhờ default nhân scale.
+    factory.applyFontScaleDefault(project.fontScale ?? 1);
     factory.restoreRecords(project.records);
+    // Load có thể diễn ra khi đang ở tool vẽ — đồng bộ lại fixed cho toàn bộ
+    // phần tử + nhãn vừa dựng (setInteractivity quét cả label con).
+    factory.setInteractivity(activeToolId === 'pointer');
     // Gieo history bằng create-op của hình vừa mở để undo hành động đầu tiên
     // quay về đúng TRẠNG THÁI ĐÃ MỞ thay vì board rỗng.
     history.replaceAll(
@@ -322,7 +333,10 @@ const saveProject = (): void => {
     return;
   }
   const filename = projectFileName();
-  downloadTextFile(filename, JSON.stringify(serializeProject(records)));
+  const json = JSON.stringify(
+    serializeProject(records, { fontScale: factory.globalFontScale }),
+  );
+  downloadTextFile(filename, json);
   host.setStatus(`Đã lưu ${records.length} đối tượng vào ${filename}`);
 };
 
@@ -609,6 +623,40 @@ gridBtnHandler();
 axesBtnHandler();
 snapBtnHandler();
 zoomHandlers();
+fontScaleHandlers();
+
+// GĐ9: cụm A−/[100%]/A+ ở header — dịch bước trong FONT_SCALE_PRESETS và nhân
+// lên mọi chữ hiện có trên canvas (setGlobalFontScale), không vào undo history.
+function fontScaleHandlers(): void {
+  const minus = $id<HTMLButtonElement>('fontScaleMinus');
+  const plus = $id<HTMLButtonElement>('fontScalePlus');
+  const display = $id<HTMLSpanElement>('fontScaleValue');
+  const updateDisplay = (): void => {
+    display.textContent = `${Math.round(factory.globalFontScale * 100)}%`;
+  };
+  const step = (dir: -1 | 1): void => {
+    const cur = factory.globalFontScale;
+    let idx = 0;
+    let bestDist = Infinity;
+    FONT_SCALE_PRESETS.forEach((preset, i) => {
+      const d = Math.abs(preset - cur);
+      if (d < bestDist) {
+        bestDist = d;
+        idx = i;
+      }
+    });
+    const next = FONT_SCALE_PRESETS[
+      Math.min(FONT_SCALE_PRESETS.length - 1, Math.max(0, idx + dir))
+    ];
+    if (next === cur) return;
+    factory.setGlobalFontScale(next);
+    updateDisplay();
+    host.setStatus(`Cỡ chữ tổng thể: ${Math.round(next * 100)}%`);
+  };
+  minus.addEventListener('click', () => step(-1));
+  plus.addEventListener('click', () => step(1));
+  updateDisplay();
+}
 
 function gridBtnHandler(): void {
   const btn = $id<HTMLButtonElement>('gridBtn');
@@ -657,8 +705,14 @@ window.__geoDraw = {
   history,
   selection,
   projectToJson: (): string =>
-    JSON.stringify(serializeProject(factory.getAllManaged().map((m) => m.record))),
+    JSON.stringify(
+      serializeProject(factory.getAllManaged().map((m) => m.record), {
+        fontScale: factory.globalFontScale,
+      }),
+    ),
   loadFromText,
+  /** GĐ9: hệ số cỡ chữ tổng thể hiện tại (1 = 100%) — debug/e2e */
+  fontScale: (): number => factory.globalFontScale,
   exportTikZ: (options?: Partial<ExportOptions>): string =>
     exportTikZ(tikzRecords(), pointResolver, options),
   pickAt: (x: number, y: number): { target: string; ms: number } => {

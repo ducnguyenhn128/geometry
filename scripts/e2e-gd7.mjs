@@ -48,10 +48,12 @@ const run = async () => {
         : null;
     }, kind);
 
+  // JSXGraph internal text đặt font-size qua INLINE STYLE (không phải attr
+  // `font-size`) → phải đọc getComputedStyle; trả về dạng "15px".
   const svgFontSizeOfContent = (content) =>
     page.evaluate((txt) => {
       for (const node of document.querySelectorAll('#jxgbox svg text')) {
-        if ((node.textContent ?? '').trim() === txt) return node.getAttribute('font-size');
+        if ((node.textContent ?? '').trim() === txt) return getComputedStyle(node).fontSize;
       }
       return null;
     }, content);
@@ -80,7 +82,7 @@ const run = async () => {
   console.log(`[font] nhãn điểm 13 → ${pointFontAfter}, SVG A font-size=${await svgFontSizeOfContent('A')}`);
   ok(pointFontAfter === 15, `A+ ×2 phải đưa nhãn điểm lên 15, nhận ${pointFontAfter}`);
   ok(
-    (await svgFontSizeOfContent('A')) === '15',
+    (await svgFontSizeOfContent('A')) === '15px',
     `SVG <text> nhãn A không cập nhật (=${await svgFontSizeOfContent('A')})`,
   );
 

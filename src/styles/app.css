@@ -87,6 +87,22 @@ body {
   margin: 0 4px;
 }
 
+/* GĐ9: cụm cỡ chữ tổng thể ở header */
+.font-scale-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.font-scale-value {
+  min-width: 44px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  user-select: none;
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;

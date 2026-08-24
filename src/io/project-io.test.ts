@@ -64,6 +64,59 @@ describe('parseProjectFile', () => {
   });
 });
 
+describe('fontScale (GĐ9)', () => {
+  it('serialize omit fontScale khi = 1 hoặc không truyền', () => {
+    const json1 = JSON.stringify(serializeProject([rec('a')]));
+    expect(json1).not.toContain('fontScale');
+    const json2 = JSON.stringify(serializeProject([rec('a')], { fontScale: 1 }));
+    expect(json2).not.toContain('fontScale');
+  });
+
+  it('serialize ghi fontScale ≠ 1 và round-trip giữ nguyên', () => {
+    const text = JSON.stringify(serializeProject([rec('a')], { fontScale: 1.25 }));
+    expect(text).toContain('"fontScale":1.25');
+    expect(parseProjectFile(text).fontScale).toBe(1.25);
+  });
+
+  it('parse file cũ KHÔNG có fontScale → undefined (= 100%)', () => {
+    const old = JSON.stringify({
+      app: 'geodraw',
+      version: 1,
+      savedAt: '2026-08-23T00:00:00Z',
+      records: [rec('u1')],
+    });
+    expect(parseProjectFile(old).fontScale).toBeUndefined();
+  });
+
+  it('parse fontScale sai kiểu / ngoài biên [0.5..3] → undefined', () => {
+    const mk = (fs: unknown): string =>
+      JSON.stringify({
+        app: 'geodraw',
+        version: 1,
+        savedAt: '',
+        fontScale: fs,
+        records: [rec('u1')],
+      });
+    expect(parseProjectFile(mk('to')).fontScale).toBeUndefined();
+    expect(parseProjectFile(mk(NaN)).fontScale).toBeUndefined(); // stringify → null
+    expect(parseProjectFile(mk(0.2)).fontScale).toBeUndefined();
+    expect(parseProjectFile(mk(9)).fontScale).toBeUndefined();
+  });
+
+  it('biên [0.5, 3] được nhận', () => {
+    const mk = (fs: number): string =>
+      JSON.stringify({
+        app: 'geodraw',
+        version: 1,
+        savedAt: '',
+        fontScale: fs,
+        records: [rec('u1')],
+      });
+    expect(parseProjectFile(mk(0.5)).fontScale).toBe(0.5);
+    expect(parseProjectFile(mk(3)).fontScale).toBe(3);
+  });
+});
+
 describe('projectFileName', () => {
   it('đúng mẫu hinh-hoc-YYYYMMDD-HHmmss.json', () => {
     expect(projectFileName(new Date(2026, 7, 23, 9, 5, 3))).toBe(

@@ -56,6 +56,10 @@ export class GeoBoard {
       // d.ts của JSXGraph khai thiếu 2 key này → cast (quy ước cast cô lập ở đây).
       label: { display: 'internal' },
       text: { display: 'internal' },
+      // GĐ9: cho kéo NHÃN ĐIỂM độc lập với điểm cha (mặc định true = bấm vào
+      // nhãn luôn kéo điểm). Vị trí sau kéo nằm ở relativeCoords của nhãn —
+      // chỉ tạm trong session, undo/load trả về offset mặc định.
+      ignoreLabels: false,
     } as never);
     this.applyGridTheme();
     this.bindWheelZoom();

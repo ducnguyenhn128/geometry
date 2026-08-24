@@ -82,6 +82,33 @@ export class SmartPicker {
     return target;
   }
 
+  /**
+   * GĐ9: hit-test NHÃN ĐIỂM theo tọa độ màn hình (client). SmartPicker.pick
+   * chỉ thấy hình học nên nhãn bị coi là "vùng trống" — hàm này cho main.ts
+   * phân biệt "bấm vào nhãn" (để JSXGraph tự kéo, ignoreLabels:false) với
+   * "bấm vùng trống" (mở pan). Đọc bbox DOM `<text>` nên đúng cả khi nhãn đã
+   * bị user kéo lệch khỏi offset mặc định.
+   */
+  pickLabelAt(evt: { clientX: number; clientY: number }, padPx = 3): JXG.Text | null {
+    for (const m of this.managedElements()) {
+      if (!POINT_EL_TYPES.includes(m.record.elType)) continue;
+      const label = (m.element as unknown as { label?: JXG.Text }).label;
+      const node = label?.rendNode as SVGTextElement | undefined;
+      if (!node || !node.isConnected) continue;
+      const r = node.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue; // ẩn (display:none)
+      if (
+        evt.clientX >= r.left - padPx &&
+        evt.clientX <= r.right + padPx &&
+        evt.clientY >= r.top - padPx &&
+        evt.clientY <= r.bottom + padPx
+      ) {
+        return label ?? null;
+      }
+    }
+    return null;
+  }
+
   private managedElements(): import('../engine/types').ManagedElement[] {
     return this.factory.getAllManaged().filter((m) => !this.factory.isGhost(m.element));
   }

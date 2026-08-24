@@ -4,6 +4,10 @@ import type { CreationRecord, GeoElementType, ProjectFile } from '../engine/type
 export const PROJECT_APP = 'geodraw';
 export const PROJECT_VERSION = 1;
 
+/** GĐ9: biên hợp lệ của fontScale trong file dự án. */
+export const FONT_SCALE_MIN = 0.5;
+export const FONT_SCALE_MAX = 3;
+
 const KNOWN_EL_TYPES = new Set<string>(GEO_ELEMENT_TYPES);
 
 export class ProjectLoadError extends Error {}
@@ -13,13 +17,32 @@ const requireNonEmptyString = (v: unknown, msg: string): string => {
   return v;
 };
 
+/** GĐ9: đọc fontScale từ JSON thô — sai kiểu/ngoại biên → undefined (= 100%). */
+const parseFontScale = (v: unknown): number | undefined => {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return undefined;
+  if (v < FONT_SCALE_MIN || v > FONT_SCALE_MAX) return undefined;
+  return v;
+};
+
 /** Deep-clone records hiện tại thành file dự án v1 (cha đứng trước con). */
-export const serializeProject = (records: readonly CreationRecord[]): ProjectFile => ({
-  app: PROJECT_APP,
-  version: PROJECT_VERSION,
-  savedAt: new Date().toISOString(),
-  records: JSON.parse(JSON.stringify(records)) as CreationRecord[],
-});
+export const serializeProject = (
+  records: readonly CreationRecord[],
+  options: { fontScale?: number } = {},
+): ProjectFile => {
+  // Thứ tự key cố định app→version→savedAt→fontScale?→records để round-trip
+  // byte-stable; omit fontScale khi = 1 (file cũ không đổi).
+  const scale =
+    typeof options.fontScale === 'number' && Number.isFinite(options.fontScale)
+      ? parseFontScale(options.fontScale)
+      : undefined;
+  return {
+    app: PROJECT_APP,
+    version: PROJECT_VERSION,
+    savedAt: new Date().toISOString(),
+    ...(scale !== undefined && scale !== 1 ? { fontScale: scale } : {}),
+    records: JSON.parse(JSON.stringify(records)) as CreationRecord[],
+  };
+};
 
 /**
  * Parse + validate tệp dự án, tái dựng record sạch (loại key lạ).
@@ -77,7 +100,13 @@ export const parseProjectFile = (text: string): ProjectFile => {
     };
   });
 
-  return { app: PROJECT_APP, version: PROJECT_VERSION, savedAt: String(obj.savedAt ?? ''), records };
+  return {
+    app: PROJECT_APP,
+    version: PROJECT_VERSION,
+    savedAt: String(obj.savedAt ?? ''),
+    fontScale: parseFontScale(obj.fontScale),
+    records,
+  };
 };
 
 /** YYYYMMDD-HHmmss */

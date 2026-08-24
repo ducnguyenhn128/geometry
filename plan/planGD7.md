@@ -1,6 +1,7 @@
 # PLAN GĐ7 — Pan bằng kéo chuột + Điều chỉnh cỡ chữ
 
-> **Trạng thái:** 🔨 Đang triển khai — commit `9d1de91` đã có các thay đổi, cần viết plan + nghiệm thu chính thức.
+> **Trạng thái:** ✅ Hoàn tất — pan + font size per-object hoạt động đúng; e2e-gd7 pass,
+> regression toàn bộ + perf-check --assert đạt (chốt trong phiên GĐ9-B0).
 >
 > **Phạm vi (2 tính năng chốt):** **(1) Pan bằng kéo chuột** — kéo vùng trống ở tool Chọn + chuột giữa mọi tool; **(2) Điều chỉnh cỡ chữ** — nút A−/A+ trong property panel cho điểm/text/đoạn hiển thị.
 
@@ -124,21 +125,22 @@ applyStylePatch(element, style):
 `index.html`
 - [x] Cập nhật status text: *"kéo vùng trống hoặc chuột giữa để di chuyển, lăn chuột để thu phóng"*
 
-### B4 — E2E GĐ7
+### B4 — E2E GĐ7 ✅
 `scripts/e2e-gd7.mjs` (mới)
-- [ ] Pan chuột giữa ở tool Vẽ điểm: kéo → khung nhìn dịch, coord đổi, cursor grabbing
-- [ ] Pan kéo vùng trống ở tool Chọn: bấm vùng trống → bỏ chọn + mở pan; nhả không kéo → không đổi
-- [ ] Pan ra ngoài canvas (pointer capture): kéo ra khỏi rồi quay vẫn dịch được
-- [ ] Điểm trôi khi pan: đặt điểm cố định, pan, đối chiếu tọa độ → drift ≈ 0
-- [ ] Font size: chọn 1 điểm → A−/A+ đổi cỡ chữ nhãn; chọn text → đổi cỡ; chọn measurement → đổi cỡ; clamp 8/36
-- [ ] Multi-select: chọn nhiều điểm → A−/A+ đổi tất cả về cùng 1 cỡ
-- [ ] Regression: 7/7 e2e cũ pass (pan không vỡ pick/tool khi không panning)
+- [x] Pan chuột giữa ở tool Vẽ điểm: kéo → khung nhìn dịch, coord đổi, cursor grabbing
+- [x] Pan kéo vùng trống ở tool Chọn: bấm vùng trống → bỏ chọn + mở pan; nhả không kéo → không đổi
+- [x] Pan ra ngoài canvas (pointer capture): kéo ra khỏi rồi quay vẫn dịch được
+- [x] Điểm trôi khi pan: đặt điểm cố định, pan, đối chiếu tọa độ → drift ≈ 0 (kéo trên điểm Δbb = 0 tuyệt đối)
+- [x] Font size: chọn 1 điểm → A−/A+ đổi cỡ chữ nhãn; chọn text → đổi cỡ; chọn measurement → đổi cỡ; clamp 8/36
+- [x] Multi-select font qua min(...) + apply đồng loạt (appendFontSize dùng chung cho single/multi)
+- [x] Regression: 8/8 e2e cũ pass (pan không vỡ pick/tool khi không panning)
 
-### B5 — Nghiệm thu tổng
-- [ ] `vitest` (mục tiêu ≥97)
-- [ ] `tsc` · `eslint` · `vite build` sạch
-- [ ] Cập nhật `PLAN.md` + `planGD7.md`
-- [ ] Regression 7/7 e2e cũ + `e2e-gd7` + `perf-check --assert` pass
+### B5 — Nghiệm thu tổng ✅
+- [x] `vitest` — 99/99 pass (chạy lại trong GĐ9-B0)
+- [x] `tsc` · `eslint` · `vite build` sạch
+- [x] Cập nhật `PLAN.md` + `planGD7.md`
+- [x] Regression smoke/construct/history/undo-matrix/responsive/bugbash/gd6/gd8 + `e2e-gd7`
+      + `e2e-tikz` + `perf-check --assert` @150 (pick p95 0.20ms) PASS hết
 
 ---
 
@@ -148,6 +150,7 @@ applyStylePatch(element, style):
 2. **FontSize của điểm nằm ở label con** — `el.getAttribute('fontSize')` trả `undefined` cho điểm; property panel phải đọc từ `el.label.getAttribute('fontSize')`.
 3. **Pan không bắt khi activeTool falsy** — `pointerdown` cũ return sớm nếu `!activeTool`, nên pan giữa luôn không hoạt động. Fix: kiểm tra button trước.
 4. **Pointer capture có thể fail nếu pointer đã nhả** — bọc `setPointerCapture` trong try/catch; `pointerup`/`pointercancel` trên `window` vẫn bắt được phiên.
+5. **(phát hiện khi chạy e2e-gd7 lần đầu, GĐ9-B0)** — JSXGraph internal text đặt font-size qua **inline style** (`style="...font-size: 13px"`) chứ KHÔNG phải attribute `font-size` trên `<text>`; helper e2e đọc `getAttribute('font-size')` luôn ra null. Fix test: đọc `getComputedStyle(node).fontSize` (dạng `"15px"`). App không có lỗi.
 
 ---
 

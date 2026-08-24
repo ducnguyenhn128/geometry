@@ -27,7 +27,6 @@ const HELPER_ATTRS = {
 const TICK_SPACING = 0.12;
 const TICK_HALF_LEN = 0.09;
 const MEASUREMENT_ATTRS = {
-  fontSize: 13,
   strokeColor: '#1e293b',
   anchorX: 'middle',
   anchorY: 'middle',
@@ -35,6 +34,21 @@ const MEASUREMENT_ATTRS = {
   highlight: false,
   display: 'internal',
 } as const;
+
+// --- GĐ9: cỡ chữ tổng thể ---
+/** Cỡ chữ GỐC (trước khi nhân hệ số tổng thể fontScale). */
+const BASE_POINT_LABEL_FONT = 13;
+const BASE_MEASUREMENT_FONT = 13;
+const BASE_TEXT_FONT = 14;
+export const FONT_SIZE_MIN = 8;
+export const FONT_SIZE_MAX = 36;
+export const FONT_SCALE_MIN = 0.5;
+export const FONT_SCALE_MAX = 3;
+/** Các mức cỡ chữ tổng thể của cụm A−/%/A+ ở header (hệ số). */
+export const FONT_SCALE_PRESETS = [0.75, 1, 1.25, 1.5, 2];
+
+const clampFontSize = (v: number): number =>
+  Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(v)));
 
 const tickMarkGeometry = (
   segment: JXG.Line,
@@ -88,7 +102,9 @@ const POINT_ATTRS = {
   fillColor: THEME.primary,
   highlightStrokeColor: THEME.selection,
   highlightFillColor: THEME.selection,
-  label: { fontSize: 13, offset: [8, 8], display: 'internal' },
+  // GĐ9: label.fixed=false để kéo nhãn độc lập điểm cha (board ignoreLabels:false).
+  // Tool vẽ vẫn khóa qua setInteractivity(false) — vòng lặp quét cả label con.
+  label: { fontSize: BASE_POINT_LABEL_FONT, offset: [8, 8], display: 'internal', fixed: false },
 };
 
 const CURVE_ATTRS = {
@@ -118,6 +134,8 @@ export class GeometryFactory {
   private managed = new Map<string, ManagedElement>();
   private ghosts = new Set<JXG.GeometryElement>();
   private interactive = true;
+  /** GĐ9: hệ số cỡ chữ tổng thể — default khi tạo chữ mới (xem setGlobalFontScale). */
+  private fontScale = 1;
   /** false khi đang replay/load — mọi thao tác vẫn chạy nhưng không push op. */
   private recording = true;
   private createdListeners = new Set<Listener<ManagedElement>>();
@@ -135,6 +153,11 @@ export class GeometryFactory {
 
   get isInteractive(): boolean {
     return this.interactive;
+  }
+
+  /** GĐ9: hệ số cỡ chữ tổng thể hiện tại (1 = 100%). */
+  get globalFontScale(): number {
+    return this.fontScale;
   }
 
   setLogging(enabled: boolean): void {
@@ -196,7 +219,7 @@ export class GeometryFactory {
       'point',
       [x, y],
       this.attrs(opts, {
-        ...POINT_ATTRS,
+        ...this.pointAttrs(),
         name,
         fixed: !this.interactive,
         snapToGrid: this.board.isSnapEnabled,
@@ -211,7 +234,7 @@ export class GeometryFactory {
       'glider',
       [x, y, onEl],
       this.attrs(opts, {
-        ...POINT_ATTRS,
+        ...this.pointAttrs(),
         name,
         snapToGrid: false,
         fixed: !this.interactive,
@@ -231,7 +254,7 @@ export class GeometryFactory {
       'intersection',
       [a, b, index],
       this.attrs(opts, {
-        ...POINT_ATTRS,
+        ...this.pointAttrs(),
         name,
         size: 2,
         fixed: !this.interactive,
@@ -440,7 +463,7 @@ export class GeometryFactory {
       'text',
       [x, y, content],
       this.attrs(opts, {
-        fontSize: 14,
+        fontSize: this.scaledFont(BASE_TEXT_FONT),
         strokeColor: THEME.ink,
         anchorX: 'left',
         anchorY: 'middle',
@@ -459,7 +482,7 @@ export class GeometryFactory {
     const el = this.createEl<JXG.Point>(
       'midpoint',
       [a, b],
-      this.attrs(opts, { ...POINT_ATTRS, name, fixed: !this.interactive }),
+      this.attrs(opts, { ...this.pointAttrs(), name, fixed: !this.interactive }),
     );
     return this.manage(el, 'midpoint', 'midpoint', [a.id, b.id], {}, opts?.reuse) as JXG.Point;
   }
@@ -525,7 +548,7 @@ export class GeometryFactory {
     const footEl = this.createEl<JXG.Point>(
       'intersection',
       [helper, side, 0],
-      this.attrs(opts, { ...POINT_ATTRS, name, size: 2, fixed: !this.interactive }),
+      this.attrs(opts, { ...this.pointAttrs(), name, size: 2, fixed: !this.interactive }),
     );
     return this.manage(
       footEl,
@@ -672,6 +695,83 @@ export class GeometryFactory {
     if (Object.keys(patch).length > 0) element.setAttribute(patch as never);
   }
 
+  // --- GĐ9: cỡ chữ tổng thể ---
+
+  /** Cỡ chữ tạo mới = cỡ gốc × hệ số tổng thể. */
+  private scaledFont(base: number): number {
+    return Math.max(1, Math.round(base * this.fontScale));
+  }
+
+  /**
+   * POINT_ATTRS với label.fontSize động theo fontScale — mọi điểm có nhãn
+   * (point/glider/intersection/midpoint) đi qua đây.
+   */
+  private pointAttrs(): Record<string, unknown> {
+    return {
+      ...POINT_ATTRS,
+      label: { ...POINT_ATTRS.label, fontSize: this.scaledFont(BASE_POINT_LABEL_FONT) },
+    };
+  }
+
+  /**
+   * Đổi HỆ SỐ cỡ chữ tổng thể: nhân lên mọi chữ hiện có (nhãn điểm qua element
+   * con `label`, text/measurement trực tiếp) rồi BAKE kết quả vào
+   * `record.params.style.fontSize` — nếu không bake, replay undo/redo và
+   * save/load dựng lại từ default sẽ reset về cỡ gốc. Không ghi history op:
+   * đây là setting dự án (giống lưới/zoom), không phải thao tác dựng hình.
+   */
+  setGlobalFontScale(scale: number): void {
+    if (!Number.isFinite(scale)) return;
+    const clamped = Math.min(FONT_SCALE_MAX, Math.max(FONT_SCALE_MIN, scale));
+    const ratio = clamped / this.fontScale;
+    this.fontScale = clamped;
+    if (ratio === 1) return;
+    for (const entry of this.managed.values()) this.rescaleFontSize(entry, ratio);
+    this.jxgBoard.fullUpdate();
+  }
+
+  /**
+   * Load-file: CHỈ đặt default cho lần dựng lại record (records sắp được
+   * clearAll + instantiate) — không đụng phần tử đang có trên board.
+   */
+  applyFontScaleDefault(scale: number): void {
+    if (!Number.isFinite(scale)) return;
+    this.fontScale = Math.min(FONT_SCALE_MAX, Math.max(FONT_SCALE_MIN, scale));
+  }
+
+  /** Đọc cỡ chữ HIỆU LỰC: điểm đọc từ nhãn con, text/measurement trực tiếp. */
+  readFontSize(el: JXG.GeometryElement): number {
+    const entry = this.managed.get(el.id);
+    if (entry && NAMED_POINT_TYPES.includes(entry.record.elType)) {
+      const label = (el as unknown as { label?: JXG.Text }).label;
+      const v = label?.getAttribute('fontSize');
+      if (typeof v === 'number') return v;
+      return BASE_POINT_LABEL_FONT;
+    }
+    const v = el.getAttribute('fontSize');
+    return typeof v === 'number' ? v : BASE_TEXT_FONT;
+  }
+
+  private rescaleFontSize(entry: ManagedElement, ratio: number): void {
+    const elType = entry.record.elType;
+    let target: JXG.GeometryElement;
+    if (NAMED_POINT_TYPES.includes(elType)) {
+      const label = (entry.element as unknown as { label?: JXG.Text }).label;
+      if (!label) return;
+      target = label;
+    } else if (elType === 'text' || elType === 'measurement') {
+      target = entry.element;
+    } else {
+      return;
+    }
+    const next = clampFontSize(this.readFontSize(entry.element) * ratio);
+    target.setAttribute({ fontSize: next } as never);
+    entry.record.params.style = {
+      ...((entry.record.params.style as Record<string, unknown> | undefined) ?? {}),
+      fontSize: next,
+    };
+  }
+
   renameElement(element: JXG.GeometryElement, newName: string): boolean {
     const entry = this.managed.get(element.id);
     const oldName = element.name;
@@ -709,7 +809,11 @@ export class GeometryFactory {
         () => (segment.point1.Y() + segment.point2.Y()) / 2,
         () => formatNumber(segment.point1.Dist(segment.point2)),
       ],
-      this.attrs(opts, { ...MEASUREMENT_ATTRS, anchorY: 'bottom' }),
+      this.attrs(opts, {
+        ...MEASUREMENT_ATTRS,
+        fontSize: this.scaledFont(BASE_MEASUREMENT_FONT),
+        anchorY: 'bottom',
+      }),
     );
     return this.manage(
       el,
@@ -736,7 +840,10 @@ export class GeometryFactory {
         () => vertex.Y() + angleBisectorDir(armStart, vertex, armEnd).y * radius,
         () => `${formatNumber((angle.Value() * 180) / Math.PI, 1)}°`,
       ],
-      this.attrs(opts, { ...MEASUREMENT_ATTRS }),
+      this.attrs(opts, {
+        ...MEASUREMENT_ATTRS,
+        fontSize: this.scaledFont(BASE_MEASUREMENT_FONT),
+      }),
     );
     return this.manage(
       el,

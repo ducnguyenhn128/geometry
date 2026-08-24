@@ -19,6 +19,10 @@ Kèm preview biên dịch ngay trong app (chế độ tọa độ).
   phép dựng (đầu vào xám / kết quả xanh) — hoạt động cả offline, không cần CDN.
 - **Zoom**: lăn chuột = phóng to/thu nhỏ **ngay tại con trỏ** (như GeoGebra), hỗ trợ
   Ctrl+lăn (pinch trackpad); kèm nút ±/Fit và hiển thị % zoom.
+- **Cỡ chữ tổng thể**: cụm A−/[100%]/A+ ở header nhân lên mọi chữ trên canvas (nhãn điểm,
+  văn bản, số đo) kể cả chữ tạo sau đó; lưu cùng dự án `.json` (`fontScale`).
+- **Kéo nhãn điểm**: ở tool Chọn, bấm–kéo trực tiếp nhãn A/B/C… đặt lại vị trí hiển thị
+  (điểm gốc đứng yên); vị trí tạm trong phiên làm việc, undo/mở file trả về mặc định.
 - **Smart-pick kiểu GeoGebra**: ưu tiên điểm có sẵn → giao điểm tiềm năng → bám đối tượng;
   kéo điểm lan truyền đúng đồ thị phụ thuộc.
 - **Undo/redo đầy đủ** (Ctrl+Z/Y) — kể cả xóa cascade; lưu/mở dự án `.json`; export SVG/PNG.

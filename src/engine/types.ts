@@ -63,6 +63,8 @@ export interface ProjectFile {
   app: 'geodraw';
   version: 1;
   savedAt: string;
+  /** GĐ9: hệ số cỡ chữ tổng thể — omit khi = 1 để file cũ không đổi byte nào. */
+  fontScale?: number;
   records: CreationRecord[];
 }
 

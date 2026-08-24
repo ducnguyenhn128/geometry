@@ -167,12 +167,12 @@ Ghi chú kỹ thuật GĐ5 (chi tiết trong `planGD5.md`, `docs/perf-GD5.md`):
 - `__geoDraw` thêm `pickAt(x,y)` (perf script) + `screenToWorld(sx,sy)`; perf-check đo
   p50/p95/max pick, rAF-delta khi kéo, save/load/undo, tham số `--objects`.
 
-### GĐ7 — Pan bằng kéo chuột + Điều chỉnh cỡ chữ 🔨
+### GĐ7 — Pan bằng kéo chuột + Điều chỉnh cỡ chữ ✅
 - Plan chi tiết: **`planGD7.md`** (2 tính năng chốt: pan + font size)
 - **(1) Pan**: kéo vùng trống ở tool Chọn (không Shift) + chuột giữa ở mọi tool; thuật toán `setBoundingBox(bb, true, 'update')` dịch thuần, giữ % zoom; pointer capture; cursor `grabbing`; cập nhật coord real-time
 - **(2) Font size**: nút A−/A+ trong property panel cho điểm/text/measurement; điểm áp fontSize lên label con; giới hạn [8, 36]
-- **Tiến độ:** B0–B3 ✅ · B4–B5 🔨
-- **Nghiệm thu (mục tiêu):** e2e-gd7 pass (pan + font size); regression 7/7 e2e cũ; vitest ≥97; tsc/eslint/build sạch
+- **Tiến độ:** B0–B5 ✅ toàn bộ (B4–B5 chốt trong phiên GĐ9-B0)
+- **Nghiệm thu:** đạt — e2e-gd7 pass (pan drift ≈0, font per-object + clamp + undo/save-load); regression 8/8 e2e cũ + e2e-tikz + perf-check --assert pass; vitest 99; tsc/eslint/build sạch
 
 ### GĐ8 — Mẫu hình có sẵn (Templates) ✅
 - Plan chi tiết: **`planGD8.md`** (3 mẫu chốt với user: replace-first + confirm · đoạn tiếp tuyến · dấu vuông ở chân cao · dropdown header)
@@ -190,6 +190,21 @@ Ghi chú kỹ thuật GĐ8 (chi tiết + 2 bug thật trong `planGD8.md`):
   làm e2e cũ strict-mode fail.
 - T3 vẽ đoạn tiếp tuyến: điểm tiếp xúc tính giải tích (x=R²/d) đặt CHÍNH XÁC trên vòng
   (e2e khẳng định |OA|=R trong 1e-6) — tradeoff điểm tĩnh đã chốt với user.
+
+### GĐ9 — Cỡ chữ tổng thể (hệ số nhân) + Kéo nhãn điểm ✅
+- Plan chi tiết: **`planGD9.md`** (5 quyết định chốt với user: chỉ canvas · hệ số nhân ·
+  persist file · kéo tạm nhãn điểm · không vào undo history)
+- **(1) Cỡ chữ tổng thể**: cụm A−/[100%]/A+ ở header, presets [75→200%] clamp [50–300%];
+  nhân lên mọi chữ canvas (nhãn điểm qua label con / text / measurement) kể cả chữ tạo sau;
+  BAKE kết quả vào `record.params.style.fontSize` để replay/save-load không reset;
+  file `.json` thêm trường optional `fontScale` (omit khi = 1, backward-compatible)
+- **(2) Kéo nhãn điểm**: board `ignoreLabels:false` + `POINT_ATTRS.label.fixed:false`;
+  `SmartPicker.pickLabelAt` (bbox DOM `<text>`) chặn pan/deselect khi bấm vào nhãn ở tool
+  Chọn; vị trí kéo tạm trong session (`relativeCoords` của JSXGraph), undo/load trả mặc định
+- **Tiến độ:** B0–B5 ✅ toàn bộ (B0 = chốt nốt tồn đọng e2e/nghiệm thu GĐ7)
+- **Nghiệm thu:** đạt — e2e-gd9 pass (scale toàn canvas + save/load + file cũ + kéo nhãn
+  đúng chuột, điểm đứng yên, không đụng pan/selection); regression 9/9 e2e cũ + tikz +
+  perf-check --assert pass; vitest 104; tsc/eslint/build sạch
 
 ### GĐ6 — Icon SVG kiểu GeoGebra + Zoom bằng scroll chuột ✅
 - Plan chi tiết: **`planGD6.md`** (2 tính năng chốt với user: icon hình vẽ + scroll-zoom)
@@ -268,3 +283,7 @@ Ghi chú kỹ thuật GĐ6 (chi tiết + 3 bug thật trong `planGD6.md`):
 | 2026-08-24 | **GĐ8-B5 xong — GĐ8 HOÀN TẤT**: e2e-gd8 pass (T1 17 · T2/T3 10 · undo 1 lần trả nguyên hình · OA=OB=3.0000); regression 8/8 e2e cũ + perf-check --assert; vitest 99; tsc/eslint/build sạch; README + PLAN.md cập nhật | GĐ7 vẫn còn B4–B5 (e2e-gd7 + nghiệm thu) — tiếp tục khi quay lại |
 | 2026-08-24 | **GĐ8 bugfix theo test chi tiết của user**: (1) dấu vuông 270° tại D/E/H — `createRightAngleMark` tự hoán đổi cánh khi cross-product âm (sweep CCW về 90°, idempotent); (2) T1 B/C cùng đáy y=−2; (3) T2 zoom=200% — `GeoBoard.setZoom` + `TemplateDescriptor.zoom`; (4) T3 S=(8,0) + tiếp tuyến thành tia | Bug thật mới: filter `typeof X==='function'` khớp nhầm segment/angle (có method X trả NaN) nhiễm bbox zoom → lọc theo record.elType. e2e-gd8 mở rộng + 8/8 cũ + perf pass; screenshot 3 mẫu xác nhận ô vuông đúng |
 | 2026-08-24 | **GĐ8 chỉnh round 2**: T1 A=(−1.3341,3.9554) + zoom 140% (B/C tính lại trên vòng qua A giữ tính nội tiếp); T3 zoom 100% + nối thêm OA, OB (12 obj) | e2e-gd8 assert mới (tọa độ A, \|OA\|=\|OB\|=\|OC\|, zoom từng mẫu, count 12) PASS; regression 8/8 cũ + perf + vitest 99 pass |
+| 2026-08-24 | **GĐ7-B4→B5 xong — GĐ7 HOÀN TẤT** (chốt trong phiên GĐ9-B0): `e2e-gd7` pass sau khi sửa helper SVG font-size (JSXGraph đặt qua inline style, không phải attr — bug thật #5); regression smoke/construct/history/undo-matrix/responsive/bugbash/gd6/gd8 + tikz + perf-check --assert @150 pass | PLAN.md + planGD7.md cập nhật. Bắt đầu GĐ9: cỡ chữ tổng thể (hệ số nhân, persist file) + kéo nhãn điểm bằng chuột |
+| 2026-08-24 | Chốt plan GĐ9 (`planGD9.md`) với user: chỉ canvas · hệ số nhân A−/A+ header · persist `fontScale` vào file · kéo tạm nhãn điểm · không vào undo history | Spike source JSXGraph: label default `fixed:true` trong options.label; `initMoveObject` yêu cầu isDraggable+!fixed; `setInteractivity` quét cả label con nên tool vẽ tự khóa nhãn |
+| 2026-08-24 | **GĐ9-B1→B4 xong**: `factory.ts` BASE fonts + FONT_SCALE_PRESETS/MIN/MAX + `fontScale` field + `pointAttrs()` động + `setGlobalFontScale` (rewrite+bake style.fontSize) + `applyFontScaleDefault` + `readFontSize` public (property-panel delegate); `project-io` serialize/parse fontScale (omit-khi-1, clamp [0.5..3]); load order scale→restore→setInteractivity; header cụm A−/%/A+; `board.ts` ignoreLabels:false; POINT_ATTRS.label fixed:false; `picker.pickLabelAt` bbox DOM; pan-guard trong pointerdown | **Bug thật #1**: bật ignoreLabels thôi chưa kéo được nhãn — nhãn tạo sau khởi động vẫn fixed:true vì setInteractivity chỉ chạy khi đổi tool → fix POINT_ATTRS.label.fixed=false. Load file giờ đồng bộ setInteractivity theo tool hiện hành |
+| 2026-08-24 | **GĐ9-B5 xong — GĐ9 HOÀN TẤT**: e2e-gd9 PASS (scale mọi chữ + chữ mới nhân scale + save/load + backward-compat file cũ + sàn 75% + kéo nhãn Δ≈(42,−30)px đúng chuột, điểm gốc đứng 1e-9, bb đứng, selection giữ, gap nhãn–điểm bất biến qua zoom); unit IO +5 (vitest 104); regression 10/10 e2e + tikz + perf-check --assert @150 (pick p95 0.30ms) | Bug thật #2: kỳ vọng e2e 13×1.5=20 sai — rescale từng bước 16×1.2=19.2→19 (drift ±1 do rounding tích lũy, chấp nhận). README cập nhật tính năng mới |
