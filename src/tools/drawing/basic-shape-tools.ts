@@ -90,12 +90,13 @@ export class Circle3PTool extends BaseTool {
       return;
     }
     const [a, b, c] = this.pts;
-    if (circumcircleOf(pos(a), pos(b), pos(c))) {
+    const ok = circumcircleOf(pos(a), pos(b), pos(c));
+    if (ok) {
       this.host.factory.createCircumcircle(a, b, c);
-    } else {
-      this.host.setStatus('3 điểm thẳng hàng — không tạo được đường tròn');
     }
     this.reset();
+    // reset() đè status bằng hint → lỗi thân thiện phải ghi SAU reset
+    if (!ok) this.host.setStatus('3 điểm thẳng hàng — không tạo được đường tròn');
   }
 
   onMove(target: PickTarget): void {
@@ -136,12 +137,13 @@ export class ArcTool extends BaseTool {
       return;
     }
     const [s, t, e] = this.pts;
-    if (circumcircleOf(pos(s), pos(t), pos(e))) {
+    const ok = circumcircleOf(pos(s), pos(t), pos(e));
+    if (ok) {
       this.host.factory.createArcThroughPoints(s, t, e);
-    } else {
-      this.host.setStatus('3 điểm thẳng hàng — không tạo được cung');
     }
     this.reset();
+    // reset() đè status bằng hint → lỗi thân thiện phải ghi SAU reset
+    if (!ok) this.host.setStatus('3 điểm thẳng hàng — không tạo được cung');
   }
 
   onMove(target: PickTarget): void {

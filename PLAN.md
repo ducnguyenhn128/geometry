@@ -4,7 +4,7 @@
 >
 > Legend: ⬜ chưa làm · 🔨 đang làm · ✅ xong · ⏸ tạm dừng
 >
-> **Tiến độ tổng:** GĐ0–GĐ4 ✅ → GĐ5 tiếp theo
+> **Tiến độ tổng:** GĐ0–GĐ4 ✅ → **GĐ5 ✅ HOÀN TẤT** (2026-08-24)
 
 ## 1. Mục tiêu
 
@@ -143,9 +143,29 @@ Ghi chú kỹ thuật GĐ3 (chi tiết đầy đủ trong `planGD3.md`):
 - **Tiến độ:** B0–B5 ✅ toàn bộ
 - **Nghiệm thu:** đạt — 15/15 golden macro pdflatex compile sạch (MiKTeX 26.2 / tkz-euclide 5.13c); preview TikZJax SVG thật qua CDN; tsc/eslint/vitest 94/build sạch; 5/5 e2e pass.
 
-### GĐ5 — Polish/QA ⬜
-- Touch, responsive, performance (>100 obj), bug-bash checklist, README
-- **Nghiệm thu:** checklist thao tác chính pass hết.
+### GĐ5 — Polish/QA ✅
+- Plan chi tiết: **`planGD5.md`** (perf · responsive · bug-bash · README; touch gesture & a11y sâu HOÃN)
+- Performance (>150 obj), responsive 375px→desktop, bug-bash checklist, README
+- **Tiến độ:** B0–B5 ✅ toàn bộ
+- **Nghiệm thu:** đạt — pick p95 **0.2ms** @150 obj (mục tiêu <5ms), load ≤1s, undo ≤500ms;
+  layout tốt 375px & 1280px; checklist bug-bash pass hết (`docs/bugbash-GD5.md`);
+  tsc/eslint/vitest 94/build sạch; 7/7 e2e + perf-check --assert pass.
+
+Ghi chú kỹ thuật GĐ5 (chi tiết trong `planGD5.md`, `docs/perf-GD5.md`):
+- Baseline đã nhanh hơn kỳ vọng (pick p95 0.6ms @150) ⇒ B1 giữ các tối ưu rủi ro thấp đã
+  chốt, bỏ cache xuyên-move và setInteractivity-diff.
+- B1 thắng lợi: single-build maps+primitives/pick (trước 2 lần), prefilter candidates trước
+  pair-wise O(n²)→O(k²) với chứng minh không false-negative (ngưỡng tol·1.5), rAF-coalesce
+  pointermove, coalesced UI refresh (N notify → 1 render). Kết quả giống hệt baseline
+  (hit distribution identical) — 5 e2e cũ pass ngay.
+- Responsive: port prototype ≤1024/≤768; mobile sidebar overlay slide-in (body class,
+  Esc/click-ngoài đóng), `100dvh`, touch target ≥40px. 2 bug vỡ layout phát hiện qua
+  e2e-responsive: `.header-center/.header-right` thiếu `min-width:0` gây tràn ngang,
+  sidebar translateX(105%) tạo vùng cuộn → `.main-content{overflow:hidden}` clip.
+- Bug-bash bắt 1 bug thật: lỗi thân thiện của tool (tiếp tuyến điểm-trong, 3 điểm thẳng hàng)
+  bị `reset()` ghi đè bằng hint ngay sau `setStatus` ở 4 tool → chuyển setStatus xuống sau reset.
+- `__geoDraw` thêm `pickAt(x,y)` (perf script) + `screenToWorld(sx,sy)`; perf-check đo
+  p50/p95/max pick, rAF-delta khi kéo, save/load/undo, tham số `--objects`.
 
 **Ước lượng tổng:** ~4–6 tuần (1 dev full-time).
 
@@ -181,3 +201,10 @@ Ghi chú kỹ thuật GĐ3 (chi tiết đầy đủ trong `planGD3.md`):
 | 2026-08-23 | **GĐ4-B3 xong**: panel TikZ bên phải — mode/options tự cập nhật (debounce), Copy/Tải .tex, resolver live, `__geoDraw.exportTikZ` | Panel nghe cả input lẫn change (Playwright fill chỉ phát input). e2e-tikz pass + regression 4 e2e cũ pass |
 | 2026-08-23 | **GĐ4-B4 xong**: preview TikZJax lazy CDN 1.5.2 — render `<script type=text/tikz>`, cache theo nguồn, nút Biên dịch luôn dùng output coordinate kèm note giải thích | e2e bấm Biên dịch nhận SVG THẬT qua mạng; offline rơi nhánh lỗi thân thiện. Bước tiếp: B5 nghiệm thu tổng |
 | 2026-08-23 | **GĐ4-B5 xong — GĐ4 hoàn tất**: regression 5/5 e2e · tsc/eslint/vitest 94/build sạch · pdflatex 15/15 golden macro | Nghiệm thu PLAN.md đạt cả hai tiêu chí (compile sạch lần đầu + preview đúng hình). Bước tiếp: GĐ5 Polish/QA |
+| 2026-08-23 | Chốt plan chi tiết GĐ5 (`planGD5.md`) | Touch gesture + a11y sâu HOÃN sang giai đoạn sau; mục tiêu pick p95 <5ms @150 obj, e2e assert trần nới 20ms |
+| 2026-08-24 | **GĐ5-B0 xong**: `__geoDraw.pickAt/screenToWorld` + `scripts/perf-check.mjs` (fixture lưới ngang×dọc cắt nhau tham số `--objects`, đo pick/drag-rAF/load/undo) | Baseline @150 obj: pick p95 **0.6ms** — đã đạt mục tiêu <5ms ngay từ đầu; undo 232ms ≤500ms; load 268ms ≤1s. Số liệu trong `docs/perf-GD5.md` |
+| 2026-08-24 | **GĐ5-B1 xong**: picker single-build + prefilter candidates (tol·1.5) trước pair-wise; rAF-coalesce pointermove (pointerdown giữ đồng bộ); ObjectList/PropertyPanel coalesced refresh theo rAF | Pick p95 0.6→0.2ms @150, 2.2→0.3ms @300; load/undo nhanh ~40%; hit distribution giống hệt baseline. Regression 5/5 e2e pass |
+| 2026-08-24 | **GĐ5-B2 xong**: media queries ≤1024/≤768 (port prototype), sidebar overlay slide-in + nút toggle header + Esc/click-ngoài đóng, `100dvh`, touch target ≥40px, `scripts/e2e-responsive.mjs` | Vá 2 bug vỡ layout mobile phát hiện qua e2e: tràn ngang do `.header-center/right` thiếu min-width:0 và sidebar translateX tạo vùng cuộn (`overflow:hidden`). Desktop ≥1025px không đổi pixel nào; 5 e2e cũ pass |
+| 2026-08-24 | **GĐ5-B3 xong**: footer/badge sửa "GĐ2"→"v2"; `docs/bugbash-GD5.md` checklist đầy đủ (tự động hóa phần chưa có e2e qua `e2e-bugbash.mjs`) | **Bug thật**: lỗi thân thiện (tiếp tuyến điểm-trong, 3 điểm thẳng hàng ×3 tool) bị `reset()` đè bằng hint ở 4 tool → setStatus chuyển xuống sau reset. Checklist PASS hết sau fix |
+| 2026-08-24 | **GĐ5-B4 xong**: README.md (tiếng Việt) — tính năng, bắt đầu, e2e/perf commands, bảng phím tắt sinh từ registry.ts, kiến trúc, ghi chú TikZ/TikZJax GPL + môi trường kiểm chứng, roadmap hạng mục hoãn | — |
+| 2026-08-24 | **GĐ5-B5 xong — GĐ5 HOÀN TẤT, xong toàn bộ PLAN**: 7/7 e2e + perf-check --assert @150/@300 · vitest 94 · tsc/eslint/build sạch · perf đạt §2.3 · bug-bash pass hết | Ứng dụng đạt trạng thái release v2.0.0; hạng mục hoãn ghi rõ ở planGD5.md §4 + README roadmap |

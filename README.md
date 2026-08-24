@@ -1,0 +1,111 @@
+# GeoDraw v2 — Vẽ hình học phẳng → TikZ/tkz-euclide
+
+Ứng dụng web vẽ hình học phẳng 2D theo hướng GeoGebra Geometry: vẽ, dựng hình,
+đo đạc trên canvas JSXGraph rồi **xuất mã TikZ/tkz-euclide** đưa thẳng vào LaTeX.
+Kèm preview biên dịch ngay trong app (chế độ tọa độ).
+
+## Tính năng
+
+- **Vẽ**: điểm, đoạn thẳng, đường thẳng, tia, đường tròn (tâm–điểm / qua 3 điểm),
+  cung qua 3 điểm, đa giác, góc, văn bản.
+- **Dựng**: giao điểm, trung điểm, trung trực, vuông góc, đường cao, song song,
+  phân giác, tiếp tuyến (ngoài vòng → 2 tuyến; trên vòng → 1; trong vòng → báo lỗi thân thiện).
+- **Đo & ký hiệu**: số đo góc, độ dài đoạn, dấu góc vuông, dấu bằng cạnh (tick marks).
+- **Smart-pick kiểu GeoGebra**: ưu tiên điểm có sẵn → giao điểm tiềm năng → bám đối tượng;
+  kéo điểm lan truyền đúng đồ thị phụ thuộc.
+- **Undo/redo đầy đủ** (Ctrl+Z/Y) — kể cả xóa cascade; lưu/mở dự án `.json`; export SVG/PNG.
+- **Panel TikZ 2 chế độ**: `macro` (tkz-euclide) và `coordinate` (pure TikZ), tùy chọn
+  standalone/comment/nhãn/số đo/scale, copy · tải `.tex` · biên dịch preview.
+
+## Bắt đầu
+
+Yêu cầu: **Node.js ≥ 20**. Muốn biên dịch kiểm chứng file `.tex` macro-mode trên máy
+cần **MiKTeX/TeX Live có `pdflatex` + gói `tkz-euclide`** (tùy chọn — app chạy không cần).
+
+```bash
+npm install
+npm run dev        # dev server Vite
+npm run build      # tsc --noEmit + vite build → dist/
+npm run preview    # serve dist/ ở :4173
+npm test           # vitest unit + golden-file TikZ
+npm run lint       # eslint
+```
+
+### Chạy bộ E2E (Playwright)
+
+Cần server đã chạy (`npm run preview`, mặc định `http://localhost:4173/`; đổi qua biến
+`BASE_URL`). Mỗi script là một kịch bản độc lập, exit-code 0 = pass:
+
+```bash
+BASE_URL=http://localhost:4173/ node scripts/e2e-smoke.mjs        # dựng hình cơ bản + kéo-dẫn-đường
+node scripts/e2e-construct.mjs                                    # 8 phép dựng + đo + rename
+node scripts/e2e-history.mjs                                      # undo/redo + save/load + export
+node scripts/e2e-undo-matrix.mjs                                  # ma trận 19 elType × undo từng bước
+node scripts/e2e-tikz.mjs                                         # panel TikZ + preview TikZJax
+node scripts/e2e-responsive.mjs                                   # layout 375px & desktop
+node scripts/e2e-bugbash.mjs                                      # nhánh suy biến + edge cases
+node scripts/perf-check.mjs --objects=150 --assert                # benchmark pick/drag/load/undo
+```
+
+## Phím tắt
+
+Phím tool (bấm phím thường, đọc trực tiếp từ `src/tools/registry.ts`):
+
+| Phím | Tool | Phím | Tool |
+|---|---|---|---|
+| `V` | Chọn / Di chuyển | `I` | Giao điểm |
+| `P` | Điểm | `M` | Trung điểm |
+| `S` | Đoạn thẳng | `B` | Đường trung trực |
+| `L` | Đường thẳng | `U` | Đường vuông góc |
+| `R` | Tia | `H` | Đường cao |
+| `C` | Đường tròn (tâm–điểm) | `D` | Đường song song |
+| `O` | Đường tròn qua 3 điểm | `F` | Phân giác |
+| `A` | Cung tròn | `K` | Tiếp tuyến |
+| `G` | Đa giác | `N` | Góc (cánh–đỉnh–cánh) |
+| `T` | Văn bản | | |
+
+Lệnh chung: `Ctrl+Z` hoàn tác · `Ctrl+Y` làm lại · `Ctrl+S` lưu dự án · `Ctrl+O` mở dự án ·
+`Ctrl+D` nhân bản · `Ctrl+A` chọn tất cả · `Delete` xóa chọn · `Esc` hủy thao tác đang dở /
+đóng menu · `Enter` chốt đa giác/góc. Trên canvas: Shift+kéo = pan, lăn chuột = zoom,
+kéo phải chuột phải = context menu.
+
+## Kiến trúc tóm tắt
+
+Chi tiết đầy đủ trong [`PLAN.md`](PLAN.md). Cấu trúc `src/`:
+
+```
+engine/   board.ts (wrapper JSXGraph), factory.ts (mọi tạo/xóa/sửa đi qua đây),
+          history.ts (op-log replay-rebuild cho undo/redo/save), naming.ts (pool tên A,B,C…)
+tools/    base-tool.ts (state machine nhiều bước), registry.ts (19 tool), picker.ts
+          (smart-pick có prefilter O(k²)), preview.ts (overlay nháp)
+tikz/     exporter hàm thuần (records+resolver) · mappings · options — 2 chế độ macro/coordinate
+io/       project-io (.json), image-export (SVG/PNG)
+ui/       toolbar, object-list, property-panel, context-menu, tikz-panel, shortcuts
+```
+
+Nguyên tắc chính:
+
+1. **Construction graph** — mọi đối tượng là nút phụ thuộc; kéo điểm tự do để JSXGraph
+   tính lại toàn bộ chuỗi phụ thuộc.
+2. **Một lối đi qua factory** — tạo/xóa/style/rename đều ghi op vào history ⇒ undo/redo =
+   replay log; save = serialize trạng thái; load = gieo lại log nền.
+3. **Exporter là hàm thuần** `(records, resolver, options) → string` — golden-file test
+   15 hình × 2 chế độ khóa đầu ra.
+
+## Ghi chú về TikZ & giấy phép
+
+- **Chế độ macro** (`tkz-euclide`) đã kiểm chứng compile sạch với **pdflatex / MiKTeX 26.2 /
+  tkz-euclide 5.13c** (15/15 hình golden, 2026-08-23). Preamble sinh ra pin phiên bản gói.
+- **Preview trong app chỉ dùng chế độ coordinate** vì TikZJax không bundle tkz-euclide.
+- Preview dùng [@rod2ik/tikzjax](https://github.com/rod2ik/tikzjax) (**GPL-3.0**) qua
+  **lazy-load CDN lúc bấm "Biên dịch"** — không bundle vào dist, không ảnh hưởng giấy phép
+  phần còn lại của app. Offline hoặc CDN chặn → hiện thông báo lỗi, copy/download vẫn dùng được.
+- Font Awesome load qua CDN lúc runtime — offline icon mất nhưng app vẫn chạy đầy đủ.
+
+## Roadmap (hoãn từ GĐ5)
+
+- Touch gesture sâu: long-press mở context menu, `pointercancel` cho luồng tool,
+  double-tap đóng đa giác/góc (hiện có pan 1 ngón + pinch-zoom của JSXGraph).
+- Accessibility: aria-label cho nút icon-only, focus-visible, role="menu" + arrow-key cho
+  context menu, live-region cho status bar.
+- Khác: Font Awesome self-host, modal thay `window.confirm`, ảo hóa object-list >500 obj.

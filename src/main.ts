@@ -5,6 +5,7 @@ import { GeometryFactory } from './engine/factory';
 import { HistoryManager } from './engine/history';
 import { NameRegistry } from './engine/naming';
 import { SmartPicker } from './tools/picker';
+import type { PickTarget } from './tools/picker';
 import { PreviewPool } from './tools/preview';
 import type { BaseTool, ToolHost } from './tools/base-tool';
 import { TOOL_DESCRIPTORS } from './tools/registry';
@@ -46,12 +47,28 @@ declare global {
       projectToJson(): string;
       loadFromText(text: string, label: string): void;
       exportTikZ(options?: Partial<ExportOptions>): string;
+      /** Debug/perf: pick tại tọa độ thế giới, trả tóm tắt target + thời gian (ms) */
+      pickAt(x: number, y: number): { target: string; ms: number };
+      /** Debug/perf: đổi tọa độ màn hình (px trong #jxgbox) sang thế giới */
+      screenToWorld(sx: number, sy: number): { x: number; y: number };
     };
   }
 }
 
 const formatCoord = (n: number): string =>
   Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, '');
+
+const describePickTarget = (target: PickTarget): string => {
+  if (target.point) return `point ${target.point.name || target.point.id}`;
+  if (target.intersection)
+    return `intersection ${target.intersection.a.id}×${target.intersection.b.id}`;
+  if (target.object) {
+    const managed = factory.findManaged(target.object);
+    const type = managed?.record.elType ?? target.object.elType ?? 'object';
+    return `${type} ${target.object.id}`;
+  }
+  return 'none';
+};
 
 const board = new GeoBoard('jxgbox');
 const history = new HistoryManager(() => factory.rebuildFromHistory(history));
@@ -104,7 +121,13 @@ canvasEl.addEventListener('pointerdown', (e) => {
   activeTool.onPress(target, { shift: e.shiftKey });
 });
 
-canvasEl.addEventListener('pointermove', (e) => {
+// Perf GĐ5: coalesce pointermove theo rAF — chuột polling 125–1000Hz nhưng chỉ
+// cần pick 1 lần/frame với vị trí MỚI NHẤT. pointerdown vẫn pick đồng bộ
+// (không qua rAF) để lúc click không lệch 1 frame.
+let pendingMoveEvent: PointerEvent | null = null;
+let moveRafId = 0;
+
+const handlePointerMove = (e: PointerEvent): void => {
   const pos = board.pointerWorldPosition(e);
   $id<HTMLDivElement>('coordDisplay').textContent = `X: ${formatCoord(pos.x)}, Y: ${formatCoord(
     pos.y,
@@ -117,6 +140,17 @@ canvasEl.addEventListener('pointermove', (e) => {
       target.point || target.intersection || target.object;
     if (!hasHint && activeToolId !== 'point') preview.hideSnapMarker();
   }
+};
+
+canvasEl.addEventListener('pointermove', (e) => {
+  pendingMoveEvent = e;
+  if (moveRafId) return;
+  moveRafId = requestAnimationFrame(() => {
+    moveRafId = 0;
+    const evt = pendingMoveEvent;
+    pendingMoveEvent = null;
+    if (evt) handlePointerMove(evt);
+  });
 });
 
 canvasEl.addEventListener('dblclick', () => {
@@ -429,6 +463,21 @@ installKeyboardShortcuts({
   selectAll: () => selectAllObjects(),
 });
 
+// --- GĐ5-B2: sidebar overlay ở màn hình nhỏ (≤768px) ---
+const closeMobilePanels = (): void => {
+  document.body.classList.remove('panel-left-open', 'panel-right-open');
+};
+$id<HTMLButtonElement>('toggleLeftPanel').addEventListener('click', () =>
+  document.body.classList.toggle('panel-left-open'),
+);
+$id<HTMLButtonElement>('toggleRightPanel').addEventListener('click', () =>
+  document.body.classList.toggle('panel-right-open'),
+);
+canvasEl.addEventListener('pointerdown', closeMobilePanels);
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeMobilePanels();
+});
+
 gridBtnHandler();
 axesBtnHandler();
 snapBtnHandler();
@@ -488,6 +537,18 @@ window.__geoDraw = {
   loadFromText,
   exportTikZ: (options?: Partial<ExportOptions>): string =>
     exportTikZ(tikzRecords(), pointResolver, options),
+  pickAt: (x: number, y: number): { target: string; ms: number } => {
+    const t0 = performance.now();
+    const target = picker.pick({ x, y });
+    return { target: describePickTarget(target), ms: performance.now() - t0 };
+  },
+  screenToWorld: (sx: number, sy: number): { x: number; y: number } => {
+    const rect = canvasEl.getBoundingClientRect();
+    return board.pointerWorldPosition({
+      clientX: rect.left + sx,
+      clientY: rect.top + sy,
+    } as MouseEvent);
+  },
 };
 
 selectTool('pointer');

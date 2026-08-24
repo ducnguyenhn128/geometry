@@ -530,3 +530,150 @@ body {
   font-size: 11px;
   color: var(--text-muted);
 }
+
+/* --- GĐ5-B2: nút toggle sidebar (chỉ hiện ở breakpoint nhỏ) --- */
+.sidebar-toggle {
+  display: none;
+}
+
+/* ========================================= */
+/* GĐ5-B2 Responsive — desktop ≥1025px không đổi pixel nào */
+/* ========================================= */
+@media (max-width: 1024px) {
+  :root {
+    --sidebar-width: 240px;
+  }
+
+  .header {
+    padding: 0 10px;
+    gap: 8px;
+  }
+
+  .btn {
+    padding: 8px 10px;
+  }
+}
+
+@media (max-width: 768px) {
+  body,
+  .app-container {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  /* Header wrap 2 dòng */
+  .header {
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    gap: 6px;
+    z-index: 60; /* nổi trên sidebar overlay */
+  }
+
+  .header-left h1 {
+    font-size: 17px;
+  }
+
+  /* Hàng nút hành động co lại + cuộn ngang nội bộ, không tràn trang */
+  .header-right {
+    margin-left: auto;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .header-center {
+    order: 3;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .sidebar-toggle {
+    display: inline-flex;
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  /* Touch target ≥ 40px */
+  .btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .tool-btn {
+    width: 42px;
+    height: 40px;
+  }
+
+  .separator {
+    margin: 0 1px;
+  }
+
+  /* Sidebar → overlay slide-in */
+  .main-content {
+    position: relative;
+    overflow: hidden; /* sidebar trượt ra ngoài không tạo vùng cuộn ngang */
+  }
+
+  .sidebar {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 50;
+    width: min(300px, 85vw);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+    transition:
+      transform 200ms ease,
+      visibility 200ms ease;
+    visibility: hidden;
+  }
+
+  .sidebar-left {
+    left: 0;
+    transform: translateX(-105%);
+  }
+
+  .sidebar-right {
+    right: 0;
+    transform: translateX(105%);
+  }
+
+  body.panel-left-open .sidebar-left,
+  body.panel-right-open .sidebar-right {
+    transform: translateX(0);
+    visibility: visible;
+  }
+
+  /* Canvas chiếm toàn bộ, info gọn lại */
+  .canvas-info {
+    bottom: 8px;
+    gap: 8px;
+    padding: 4px 10px;
+  }
+
+  .coord-display {
+    min-width: 0;
+    font-size: 12px;
+  }
+
+  /* Status bar rút gọn */
+  .status-bar {
+    font-size: 11.5px;
+    padding: 0 8px;
+  }
+
+  .hide-sm {
+    display: none !important;
+  }
+
+  .status-left,
+  .status-right {
+    gap: 6px;
+  }
+
+  /* TikZ code cuộn riêng, không kéo dài panel overlay */
+  .tikz-code {
+    max-height: none;
+  }
+}

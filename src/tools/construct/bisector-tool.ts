@@ -34,14 +34,17 @@ export class BisectorTool extends BaseTool {
       return;
     }
     const end = acquirePoint(this.host, target);
+    let collinearError = false;
     if (end !== this.vertex && end !== this.armStart) {
       if (isCollinear(pos(this.armStart!), pos(this.vertex!), pos(end))) {
-        this.host.setStatus('3 điểm thẳng hàng — không tạo được phân giác');
+        collinearError = true;
       } else {
         this.host.factory.createAngleBisector(this.armStart!, this.vertex!, end);
       }
     }
     this.reset();
+    // reset() đè status bằng hint → lỗi thân thiện phải ghi SAU reset
+    if (collinearError) this.host.setStatus('3 điểm thẳng hàng — không tạo được phân giác');
   }
 
   onMove(target: PickTarget): void {

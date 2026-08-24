@@ -4,6 +4,8 @@ import { TYPE_ICONS, TYPE_LABELS_VI } from '../engine/types';
 
 export class ObjectListUI {
   private listEl: HTMLElement;
+  /** Perf GĐ5: coalesce N notify liền nhau → đúng 1 render/frame. */
+  private refreshRafId = 0;
 
   constructor(
     container: HTMLElement,
@@ -16,9 +18,22 @@ export class ObjectListUI {
     this.listEl.className = 'object-list';
     container.appendChild(this.listEl);
 
-    factory.onCreated(() => this.refresh());
-    factory.onRemoved(() => this.refresh());
+    factory.onCreated(() => this.scheduleRefresh());
+    factory.onRemoved(() => this.scheduleRefresh());
     this.refresh();
+  }
+
+  /**
+   * Hàng đợi 1 lần refresh trong frame kế tiếp — load/undo/xóa-cascade phát
+   * N event liên tiếp chỉ tốn 1 lần dựng lại DOM; render đọc state hiện tại
+   * nên trạng thái hiển thị luôn khớp cuối cùng.
+   */
+  scheduleRefresh(): void {
+    if (this.refreshRafId) return;
+    this.refreshRafId = requestAnimationFrame(() => {
+      this.refreshRafId = 0;
+      this.refresh();
+    });
   }
 
   refresh(): void {

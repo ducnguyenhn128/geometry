@@ -39,8 +39,17 @@ const CURVE_EL_TYPES = [
 /**
  * Smart-pick kiểu GeoGebra: ưu tiên điểm có sẵn → giao điểm tiềm năng →
  * đối tượng (để tạo điểm trên đối tượng).
+ *
+ * Perf GĐ5: trong phạm vi MỘT lần pick, lookup maps + bảng primitives được
+ * dựng đúng MỘT lượt (dùng chung giữa nearestIntersection và nearestCurve);
+ * trước khi pair-wise giao điểm, prefilter ứng viên theo khoảng cách
+ * distPointToPrimitive(pos) ≤ tol·1.5 — giao điểm cách con trỏ ≤ tol buộc
+ * cả 2 primitive của nó qua vòng lọc này nên không có false negative.
  */
 export class SmartPicker {
+  /** Hệ số an toàn cho prefilter ứng viên (phòng sai số số học). */
+  static readonly PREFILTER_FACTOR = 1.5;
+
   constructor(
     private readonly board: GeoBoard,
     private readonly factory: GeometryFactory,
@@ -56,11 +65,19 @@ export class SmartPicker {
       return target;
     }
 
-    const hit = this.nearestIntersection(pos, tol) ?? this.nearestCurve(pos, tol);
-    if (hit?.kind === 'intersection') {
-      target.intersection = hit.value;
-    } else if (hit?.kind === 'object') {
-      target.object = hit.value;
+    // Dựng maps + primitives ĐÚNG 1 LẦN cho cả pick (trước đây 2 lần/pick)
+    this.refreshLookupMaps();
+    this.builtPrims = this.curvePrimitives();
+    try {
+      const hit =
+        this.nearestIntersection(pos, tol) ?? this.nearestCurve(pos, tol);
+      if (hit?.kind === 'intersection') {
+        target.intersection = hit.value;
+      } else if (hit?.kind === 'object') {
+        target.object = hit.value;
+      }
+    } finally {
+      this.builtPrims = null;
     }
     return target;
   }
@@ -110,31 +127,46 @@ export class SmartPicker {
 
   private managedMap = new Map<string, import('../engine/types').ManagedElement>();
   private jxgObjects = new Map<string, JXG.GeometryElement>();
+  /** Bảng primitives dựng 1 lần trong phạm vi 1 pick — null ngoài pick(). */
+  private builtPrims: Map<string, Primitive[]> | null = null;
 
   private nearestIntersection(
     pos: Vec2,
     tol: number,
   ): { kind: 'intersection'; value: IntersectionHit; dist: number } | undefined {
-    this.refreshLookupMaps();
-    const prims = this.curvePrimitives();
+    const prims = this.builtPrims ?? this.curvePrimitives();
     let best:
       | { kind: 'intersection'; value: IntersectionHit; dist: number }
       | undefined;
 
-    const ids = [...prims.keys()];
-    for (let i = 0; i < ids.length; i++) {
-      for (let j = i + 1; j < ids.length; j++) {
-        const a = this.jxgObjects.get(ids[i]);
-        const b = this.jxgObjects.get(ids[j]);
-        if (!a || !b || this.shareParents(a, b)) continue;
-        for (const pa of prims.get(ids[i])!) {
-          for (const pb of prims.get(ids[j])!) {
-            for (const pt of intersectPrimitives(pa, pb)) {
-              const d = Math.hypot(pt.x - pos.x, pt.y - pos.y);
-              if (d <= tol && (!best || d < best.dist)) {
-                best = { kind: 'intersection', value: { a, b, pos: pt }, dist: d };
-              }
-            }
+    // Prefilter ứng viên: chỉ pair-wise các primitive đi qua lân cận con trỏ.
+    // Giao điểm P ∈ a ∩ b với |P − pos| ≤ tol ⇒ dist(a,pos) ≤ tol và
+    // dist(b,pos) ≤ tol ⇒ cả hai đều sống sót qua ngưỡng tol·1.5.
+    const limit = tol * SmartPicker.PREFILTER_FACTOR;
+    const candidates: Array<{ el: JXG.GeometryElement; prim: Primitive }> = [];
+    for (const [id, list] of prims) {
+      const el = this.jxgObjects.get(id);
+      if (!el || list.length === 0) continue;
+      let near = false;
+      for (const prim of list) {
+        if (distPointToPrimitive(pos, prim) <= limit) {
+          near = true;
+          break;
+        }
+      }
+      if (!near) continue;
+      for (const prim of list) candidates.push({ el, prim });
+    }
+
+    for (let i = 0; i < candidates.length; i++) {
+      for (let j = i + 1; j < candidates.length; j++) {
+        const ca = candidates[i];
+        const cb = candidates[j];
+        if (ca.el === cb.el || this.shareParents(ca.el, cb.el)) continue;
+        for (const pt of intersectPrimitives(ca.prim, cb.prim)) {
+          const d = Math.hypot(pt.x - pos.x, pt.y - pos.y);
+          if (d <= tol && (!best || d < best.dist)) {
+            best = { kind: 'intersection', value: { a: ca.el, b: cb.el, pos: pt }, dist: d };
           }
         }
       }
@@ -146,8 +178,7 @@ export class SmartPicker {
     pos: Vec2,
     tol: number,
   ): { kind: 'object'; value: JXG.GeometryElement; dist: number } | undefined {
-    this.refreshLookupMaps();
-    const prims = this.curvePrimitives();
+    const prims = this.builtPrims ?? this.curvePrimitives();
     let best: { kind: 'object'; value: JXG.GeometryElement; dist: number } | undefined;
     for (const [id, list] of prims) {
       const el = this.jxgObjects.get(id);

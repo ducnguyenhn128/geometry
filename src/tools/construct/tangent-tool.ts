@@ -37,8 +37,9 @@ export class TangentTool extends BaseTool {
       this.circle = circle;
     }
     const result = this.host.factory.createTangents(this.circle!, this.point!);
-    if ('error' in result) this.host.setStatus(result.error);
     this.reset();
+    // reset() đè status bằng hint → lỗi thân thiện phải ghi SAU reset
+    if ('error' in result) this.host.setStatus(result.error);
   }
 
   protected reset(): void {

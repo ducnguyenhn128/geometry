@@ -31,6 +31,8 @@ const FILL_OPACITIES = [0, 0.12, 0.3, 0.6];
  */
 export class PropertyPanelUI {
   private root: HTMLElement;
+  /** Perf GĐ5: coalesce N notify liền nhau → đúng 1 render/frame. */
+  private renderRafId = 0;
 
   constructor(
     container: HTMLElement,
@@ -43,10 +45,23 @@ export class PropertyPanelUI {
     this.root.className = 'property-panel';
     container.appendChild(this.root);
 
-    selection.onSelectionChange(() => this.render());
-    factory.onCreated(() => this.render());
-    factory.onRemoved(() => this.render());
+    selection.onSelectionChange(() => this.scheduleRender());
+    factory.onCreated(() => this.scheduleRender());
+    factory.onRemoved(() => this.scheduleRender());
     this.render();
+  }
+
+  /**
+   * Hàng đợi 1 lần render trong frame kế tiếp — nhiều event (created/removed/
+   * selection) trong cùng frame chỉ dựng lại panel một lần; render đọc state
+   * hiện tại nên nội dung luôn khớp trạng thái cuối.
+   */
+  private scheduleRender(): void {
+    if (this.renderRafId) return;
+    this.renderRafId = requestAnimationFrame(() => {
+      this.renderRafId = 0;
+      this.render();
+    });
   }
 
   private render(): void {
