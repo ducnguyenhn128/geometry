@@ -4,3 +4,6 @@ dist/
 .DS_Store
 .zcode/
 docs/e2e-downloads/
+
+# Local Netlify folder
+.netlify
