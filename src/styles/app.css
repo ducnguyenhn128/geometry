@@ -248,6 +248,15 @@ body {
   gap: 6px;
 }
 
+/* GĐ7: hiển thị cỡ chữ hiện tại giữa nút A− / A+ */
+.font-size-value {
+  min-width: 30px;
+  text-align: center;
+  font-weight: 600;
+  font-size: 13px;
+  align-self: center;
+}
+
 .btn-row .btn {
   border: 1px solid var(--border);
 }
@@ -329,6 +338,12 @@ body {
 .jxgbox {
   position: absolute;
   inset: 0;
+}
+
+/* GĐ7: phản hồi pan — grabbing trong lúc kéo vùng trống */
+.jxgbox.panning,
+.jxgbox.panning * {
+  cursor: grabbing !important;
 }
 
 .jxgbox .jxg-line {

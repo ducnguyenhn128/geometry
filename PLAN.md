@@ -4,7 +4,7 @@
 >
 > Legend: ⬜ chưa làm · 🔨 đang làm · ✅ xong · ⏸ tạm dừng
 >
-> **Tiến độ tổng:** GĐ0–GĐ4 ✅ → GĐ5 ✅ → **GĐ6 ✅ HOÀN TẤT** (2026-08-24)
+> **Tiến độ tổng:** GĐ0–GĐ4 ✅ → GĐ5 ✅ → GĐ6 ✅ → **GĐ7 🔨 ĐANG TRIỂN KHAI** (2026-08-24)
 
 ## 1. Mục tiêu
 
@@ -167,6 +167,13 @@ Ghi chú kỹ thuật GĐ5 (chi tiết trong `planGD5.md`, `docs/perf-GD5.md`):
 - `__geoDraw` thêm `pickAt(x,y)` (perf script) + `screenToWorld(sx,sy)`; perf-check đo
   p50/p95/max pick, rAF-delta khi kéo, save/load/undo, tham số `--objects`.
 
+### GĐ7 — Pan bằng kéo chuột + Điều chỉnh cỡ chữ 🔨
+- Plan chi tiết: **`planGD7.md`** (2 tính năng chốt: pan + font size)
+- **(1) Pan**: kéo vùng trống ở tool Chọn (không Shift) + chuột giữa ở mọi tool; thuật toán `setBoundingBox(bb, true, 'update')` dịch thuần, giữ % zoom; pointer capture; cursor `grabbing`; cập nhật coord real-time
+- **(2) Font size**: nút A−/A+ trong property panel cho điểm/text/measurement; điểm áp fontSize lên label con; giới hạn [8, 36]
+- **Tiến độ:** B0–B3 ✅ · B4–B5 🔨
+- **Nghiệm thu (mục tiêu):** e2e-gd7 pass (pan + font size); regression 7/7 e2e cũ; vitest ≥97; tsc/eslint/build sạch
+
 ### GĐ6 — Icon SVG kiểu GeoGebra + Zoom bằng scroll chuột ✅
 - Plan chi tiết: **`planGD6.md`** (2 tính năng chốt với user: icon hình vẽ + scroll-zoom)
 - **(1) Icon**: bộ SVG inline 24×24 tự vẽ kiểu GeoGebra cho đủ 19 tool + 19 elType
@@ -237,3 +244,4 @@ Ghi chú kỹ thuật GĐ6 (chi tiết + 3 bug thật trong `planGD6.md`):
 | 2026-08-24 | **GĐ6-B0→B2 xong**: `src/ui/icons/tool-icons.ts` 19 icon tool + 19 elType (palette xám-đầu-vào/xanh-kết-quả), toolbar + object-list dùng SVG, xóa TYPE_ICONS FA, CSS active tint; unit test khóa đủ-đủ/không-trùng | e2e-gd6 xác nhận 19/19 nút SVG, 0 FA, không icon trùng; offline chặn CDN vẫn đủ icon |
 | 2026-08-24 | **GĐ6-B3 xong**: wheel-zoom tại con trỏ — handler chuẩn `wheel` (preventDefault, deltaMode, clamp bước, trần 1e±4), bb dựng từ khung nhìn hiển thị + `setBoundingBox(bb,true,'update')`, `onZoomChanged` cho % | 3 bug thật: setBoundingBox default mode "reset" (zoomX=1) + pad-về-tâm gây trôi neo; fy phải tính từ đỉnh (y thế giới hướng lên); screenToWorld nhận px tương đối — e2e truyền nhầm tuyệt đối |
 | 2026-08-24 | **GĐ6-B4→B5 xong — GĐ6 HOÀN TẤT**: e2e-gd6 pass (drift 8.75e-3 ≈ 0.05% span, % cập nhật, trang không cuộn, Ctrl+wheel OK); regression 7/7 e2e cũ + perf-check --assert pass; vitest 97; tsc/eslint/build sạch; README + PLAN.md cập nhật | Trace `setBoundingBox` trong trang chứng minh bb cuối khớp từng chữ số — công cụ debug `__geoDraw.board/boardZoom/viewSpan` giữ lại cho tương lai |
+| 2026-08-24 | **GĐ7-B0→B3 xong**: `board.ts` thêm panSession + beginPan/movePan/endPan/isPanning; `main.ts` wiring chuột giữa + kéo vùng trống + pointer capture + early-return khi panning; `factory.ts` `applyStylePatch` tách fontSize cho labeled point; `property-panel.ts` FONT_LIKE + appendFontSize (A−/A+); CSS panning cursor + font-size-value; status bar cập nhật text | 3 bug thật phát hiện/fix: `setAttribute` không nhận `label` (phải gọi `element.label.setAttribute`), fontSize điểm nằm ở label con, `pointerdown` return sớm khi `!activeTool` chặn pan giữa. Bước tiếp: B4 e2e-gd7 + B5 nghiệm thu |

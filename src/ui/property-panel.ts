@@ -17,6 +17,10 @@ const CURVE_LIKE: GeoElementType[] = [
   'tangent',
 ];
 const FILL_LIKE: GeoElementType[] = ['polygon', 'circle', 'angle'];
+/** Đối tượng có chữ trên canvas — hỗ trợ đổi cỡ chữ (GĐ7). */
+const FONT_LIKE: GeoElementType[] = [...POINT_LIKE, 'text', 'measurement'];
+const FONT_MIN = 8;
+const FONT_MAX = 36;
 const COLORS = ['#2563eb', '#dc2626', '#16a34a', '#f59e0b', '#7c3aed', '#0f172a'];
 const DASH_OPTIONS: [number, string][] = [
   [0, 'Liền'],
@@ -86,6 +90,7 @@ export class PropertyPanelUI {
     if (POINT_LIKE.includes(type)) this.appendRenameField(el);
     this.appendColorSwatches([el], type);
     this.appendVisibilityToggle([el]);
+    if (FONT_LIKE.includes(type)) this.appendFontSize([el]);
     if (CURVE_LIKE.includes(type)) {
       this.appendStrokeWidth([el]);
       this.appendDashStyle([el]);
@@ -102,6 +107,11 @@ export class PropertyPanelUI {
     this.root.appendChild(label);
     this.appendColorSwatches(els);
     this.appendVisibilityToggle(els);
+    const fontEls = els.filter((el) => {
+      const managed = this.factory.findManaged(el);
+      return managed !== undefined && FONT_LIKE.includes(managed.record.elType);
+    });
+    if (fontEls.length > 0) this.appendFontSize(fontEls);
   }
 
   private childOfType(parentUid: string, elType: GeoElementType): ManagedElement | undefined {
@@ -198,6 +208,47 @@ export class PropertyPanelUI {
       row.appendChild(b);
     }
     this.appendRow('Độ mờ tô', [row]);
+  }
+
+  /** GĐ7: cỡ chữ — nhóm điểm đọc/ghi qua element nhãn con, text/measurement trực tiếp. */
+  private readFontSize(el: JXG.GeometryElement): number {
+    const managed = this.factory.findManaged(el);
+    if (managed && POINT_LIKE.includes(managed.record.elType)) {
+      const label = (el as unknown as { label?: JXG.GeometryElement }).label;
+      const v = label?.getAttribute('fontSize');
+      return typeof v === 'number' ? v : 13;
+    }
+    const v = el.getAttribute('fontSize');
+    return typeof v === 'number' ? v : 14;
+  }
+
+  private appendFontSize(els: JXG.GeometryElement[]): void {
+    const current = Math.min(...els.map((el) => this.readFontSize(el)));
+
+    const value = document.createElement('span');
+    value.className = 'font-size-value';
+    value.textContent = `${current}`;
+
+    const makeStepButton = (delta: number, title: string): HTMLButtonElement => {
+      const b = document.createElement('button');
+      b.className = 'btn btn-sm btn-secondary';
+      b.title = title;
+      b.innerHTML = `<i class="fas ${delta < 0 ? 'fa-minus' : 'fa-plus'}"></i>`;
+      b.addEventListener('click', () => {
+        const next = Math.min(FONT_MAX, Math.max(FONT_MIN, this.readFontSize(els[0]) + delta));
+        if (next === this.readFontSize(els[0])) return;
+        for (const el of els) this.factory.setStyle(el, { fontSize: next });
+        value.textContent = `${next}`;
+      });
+      return b;
+    };
+
+    const row = document.createElement('div');
+    row.className = 'btn-row font-size-row';
+    row.appendChild(makeStepButton(-1, 'Giảm cỡ chữ'));
+    row.appendChild(value);
+    row.appendChild(makeStepButton(1, 'Tăng cỡ chữ'));
+    this.appendRow('Cỡ chữ', [row]);
   }
 
   private appendSegmentMeasurement(el: JXG.GeometryElement, managed: ManagedElement): void {

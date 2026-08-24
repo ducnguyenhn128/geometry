@@ -120,10 +120,52 @@ const selectTool = (toolId: string): void => {
 
 const canvasEl = $id<HTMLDivElement>('jxgbox');
 
+// --- GĐ7: pan bằng kéo chuột ---
+// Tool Chọn + kéo vùng trống = pan (giống GeoGebra); chuột giữa = pan ở mọi
+// tool. Shift+kéo vẫn là pan built-in của JSXGraph (không đụng). Khi đang pan,
+// pointermove KHÔNG qua pick/tool để preview không nhảy theo.
+canvasEl.addEventListener('mousedown', (e) => {
+  // Chặn autoscroll trình duyệt khi bấm chuột giữa trên canvas
+  if (e.button === 1) e.preventDefault();
+});
+
+const beginCanvasPan = (e: PointerEvent): void => {
+  board.beginPan(e);
+  canvasEl.classList.add('panning');
+  try {
+    canvasEl.setPointerCapture(e.pointerId);
+  } catch {
+    /* pointer đã nhả trước khi capture — bỏ qua, move/up trên window vẫn bắt */
+  }
+};
+
+const endCanvasPan = (): void => {
+  if (!board.isPanning) return;
+  board.endPan();
+  canvasEl.classList.remove('panning');
+};
+
+window.addEventListener('pointerup', endCanvasPan);
+window.addEventListener('pointercancel', endCanvasPan);
+
 canvasEl.addEventListener('pointerdown', (e) => {
-  if (!activeTool || e.button !== 0) return;
+  if (!activeTool) return;
+  if (e.button === 1) {
+    beginCanvasPan(e);
+    return;
+  }
+  if (e.button !== 0) return;
   const pos = board.pointerWorldPosition(e);
   const target = picker.pick(pos);
+  const hitEmpty =
+    !target.point && !target.intersection && !target.object;
+  if (activeToolId === 'pointer' && hitEmpty && !e.shiftKey) {
+    // Vẫn gọi onPress để giữ hành vi cũ (bấm vùng trống = bỏ chọn),
+    // rồi mở phiên pan — nhả ngay không kéo thì không có gì đổi.
+    activeTool.onPress(target, { shift: false });
+    beginCanvasPan(e);
+    return;
+  }
   activeTool.onPress(target, { shift: e.shiftKey });
 });
 
@@ -149,6 +191,15 @@ const handlePointerMove = (e: PointerEvent): void => {
 };
 
 canvasEl.addEventListener('pointermove', (e) => {
+  // GĐ7: đang pan — dịch khung nhìn rồi thoát, không pick/tool
+  if (board.isPanning) {
+    board.movePan(e);
+    const pos = board.pointerWorldPosition(e);
+    $id<HTMLDivElement>('coordDisplay').textContent = `X: ${formatCoord(pos.x)}, Y: ${formatCoord(
+      pos.y,
+    )}`;
+    return;
+  }
   pendingMoveEvent = e;
   if (moveRafId) return;
   moveRafId = requestAnimationFrame(() => {

@@ -31,6 +31,8 @@ export class GeoBoard {
   private onZoomChangedCb?: (factor: number) => void;
   private readonly containerEl: HTMLElement;
   private readonly handleWheel: (evt: WheelEvent) => void;
+  /** Phiên pan đang kéo (px màn hình lần trước) — undefined = không pan. */
+  private panSession?: { lastClientX: number; lastClientY: number };
 
   constructor(containerId: string, options: GeoBoardOptions = {}) {
     this.containerEl =
@@ -206,6 +208,50 @@ export class GeoBoard {
   /** Đăng ký callback chạy sau mỗi lần zoom (scroll/nút/Fit) — cập nhật % UI. */
   onZoomChanged(cb: (factor: number) => void): void {
     this.onZoomChangedCb = cb;
+  }
+
+  /**
+   * GĐ7: pan bằng kéo chuột — bắt phiên tại vị trí con trỏ.
+   * Cùng cơ chế với zoomAtCursor: dựng bb từ trạng thái board rồi
+   * setBoundingBox(bb, true, 'update') → không drift, % zoom giữ nguyên
+   * (dịch thuần, width/height không đổi nên hệ số update = 1).
+   */
+  beginPan(evt: { clientX: number; clientY: number }): void {
+    this.panSession = { lastClientX: evt.clientX, lastClientY: evt.clientY };
+  }
+
+  /** Dịch khung nhìn theo delta con trỏ từ lần move trước. */
+  movePan(evt: { clientX: number; clientY: number }): void {
+    const session = this.panSession;
+    if (!session) return;
+    const dxPx = evt.clientX - session.lastClientX;
+    const dyPx = evt.clientY - session.lastClientY;
+    if (dxPx === 0 && dyPx === 0) return;
+    session.lastClientX = evt.clientX;
+    session.lastClientY = evt.clientY;
+
+    const rect = this.containerEl.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    // keepaspectratio:true ⇒ tỉ lệ world/px như nhau hai trục; tính riêng từng
+    // trục vẫn an toàn nếu aspect bị pad.
+    const bb = this.jxgBoard.getBoundingBox(); // [xmin, ymax, xmax, ymin]
+    const sx = (bb[2] - bb[0]) / rect.width;
+    const sy = (bb[1] - bb[3]) / rect.height;
+    const dxWorld = -dxPx * sx; // kéo phải → nội dung trôi phải ⇒ bb dịch trái
+    const dyWorld = dyPx * sy; // kéo xuống ⇒ ymax/ymin tăng (y thế giới hướng lên)
+    this.jxgBoard.setBoundingBox(
+      [bb[0] + dxWorld, bb[1] + dyWorld, bb[2] + dxWorld, bb[3] + dyWorld],
+      true,
+      'update',
+    );
+  }
+
+  get isPanning(): boolean {
+    return this.panSession !== undefined;
+  }
+
+  endPan(): void {
+    this.panSession = undefined;
   }
 
   /** Zoom hiện tại so với mức gốc (1 = 100%). */

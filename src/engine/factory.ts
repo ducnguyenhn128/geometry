@@ -587,7 +587,7 @@ export class GeometryFactory {
   // --- GĐ2: style + hiển thị đo ---
 
   setStyle(element: JXG.GeometryElement, style: Record<string, unknown>): void {
-    element.setAttribute(style as never);
+    this.applyStylePatch(element, style);
     const entry = this.managed.get(element.id);
     if (!entry) return;
     entry.record.params.style = {
@@ -597,6 +597,27 @@ export class GeometryFactory {
     if (this.recording) {
       this.history.push({ type: 'style', uid: entry.uid, style: { ...style } });
     }
+  }
+
+  /**
+   * Áp style patch lên phần tử. Nhóm điểm CÓ NHÃN riêng (point/glider/…):
+   * `fontSize` thuộc về element nhãn con chứ không phải visProp của điểm —
+   * JSXGraph setAttribute không có case 'label' (chỉ thay visProp.label nguyên
+   * object, mất offset và không redraw) nên phải chuyển hướng thủ công.
+   */
+  private applyStylePatch(element: JXG.GeometryElement, style: Record<string, unknown>): void {
+    const entry = this.managed.get(element.id);
+    const labelledPoint =
+      entry !== undefined && NAMED_POINT_TYPES.includes(entry.record.elType);
+    let patch = style;
+    if (typeof style.fontSize === 'number' && labelledPoint) {
+      const label = (element as unknown as { label?: JXG.Text }).label;
+      label?.setAttribute({ fontSize: style.fontSize } as never);
+      const rest = { ...style };
+      delete rest.fontSize;
+      patch = rest;
+    }
+    if (Object.keys(patch).length > 0) element.setAttribute(patch as never);
   }
 
   renameElement(element: JXG.GeometryElement, newName: string): boolean {
@@ -761,7 +782,7 @@ export class GeometryFactory {
     const el = this.buildByType(working);
     const style = working.params.style;
     if (el && style && typeof style === 'object') {
-      el.setAttribute(JSON.parse(JSON.stringify(style)) as never);
+      this.applyStylePatch(el, JSON.parse(JSON.stringify(style)) as Record<string, unknown>);
     }
     return el;
   }
