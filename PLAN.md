@@ -4,7 +4,7 @@
 >
 > Legend: ⬜ chưa làm · 🔨 đang làm · ✅ xong · ⏸ tạm dừng
 >
-> **Tiến độ tổng:** GĐ0–GĐ4 ✅ → GĐ5 ✅ → GĐ6 ✅ → **GĐ7 🔨 ĐANG TRIỂN KHAI** (2026-08-24)
+> **Tiến độ tổng:** GĐ0–GĐ4 ✅ → GĐ5 ✅ → GĐ6 ✅ → **GĐ7 🔨 ĐANG TRIỂN KHAI** (2026-08-24) → **GĐ8 ✅ Mẫu hình có sẵn** (2026-08-24)
 
 ## 1. Mục tiêu
 
@@ -174,6 +174,23 @@ Ghi chú kỹ thuật GĐ5 (chi tiết trong `planGD5.md`, `docs/perf-GD5.md`):
 - **Tiến độ:** B0–B3 ✅ · B4–B5 🔨
 - **Nghiệm thu (mục tiêu):** e2e-gd7 pass (pan + font size); regression 7/7 e2e cũ; vitest ≥97; tsc/eslint/build sạch
 
+### GĐ8 — Mẫu hình có sẵn (Templates) ✅
+- Plan chi tiết: **`planGD8.md`** (3 mẫu chốt với user: replace-first + confirm · đoạn tiếp tuyến · dấu vuông ở chân cao · dropdown header)
+- `src/templates/index.ts` registry 3 builder gọi thuần factory → chèn = 1 batch undo;
+  `factory.createRightAngleMark` (angle + `role:'right-angle'`); exporter 2 mode nhận diện
+  right-angle (role hoặc deg≈90°) → `\tkzMarkRightAngle` / ô vuông; golden 16 ×2 mode
+- **Tiến độ:** B0–B5 ✅ toàn bộ
+- **Nghiệm thu:** đạt — e2e-gd8 pass (T1 17 obj · T2/T3 10 obj · undo 1 lần trả nguyên hình cũ · OA=OB=3.0000);
+  vitest 99; tsc/eslint/build sạch; 8/8 e2e cũ + e2e-gd8 + perf-check --assert pass.
+
+Ghi chú kỹ thuật GĐ8 (chi tiết + 2 bug thật trong `planGD8.md`):
+- JSXGraph angle mặc định `orthoType:'square'` + sensitivity 1° → góc ≈90° tự vẽ ô vuông;
+  dấu vuông chỉ cần radius cố định + `params.role` để exporter phân biệt.
+- Dropdown header TÁI DỤNG instance `ContextMenuUI` của canvas — 2 instance song song
+  làm e2e cũ strict-mode fail.
+- T3 vẽ đoạn tiếp tuyến: điểm tiếp xúc tính giải tích (x=R²/d) đặt CHÍNH XÁC trên vòng
+  (e2e khẳng định |OA|=R trong 1e-6) — tradeoff điểm tĩnh đã chốt với user.
+
 ### GĐ6 — Icon SVG kiểu GeoGebra + Zoom bằng scroll chuột ✅
 - Plan chi tiết: **`planGD6.md`** (2 tính năng chốt với user: icon hình vẽ + scroll-zoom)
 - **(1) Icon**: bộ SVG inline 24×24 tự vẽ kiểu GeoGebra cho đủ 19 tool + 19 elType
@@ -245,3 +262,9 @@ Ghi chú kỹ thuật GĐ6 (chi tiết + 3 bug thật trong `planGD6.md`):
 | 2026-08-24 | **GĐ6-B3 xong**: wheel-zoom tại con trỏ — handler chuẩn `wheel` (preventDefault, deltaMode, clamp bước, trần 1e±4), bb dựng từ khung nhìn hiển thị + `setBoundingBox(bb,true,'update')`, `onZoomChanged` cho % | 3 bug thật: setBoundingBox default mode "reset" (zoomX=1) + pad-về-tâm gây trôi neo; fy phải tính từ đỉnh (y thế giới hướng lên); screenToWorld nhận px tương đối — e2e truyền nhầm tuyệt đối |
 | 2026-08-24 | **GĐ6-B4→B5 xong — GĐ6 HOÀN TẤT**: e2e-gd6 pass (drift 8.75e-3 ≈ 0.05% span, % cập nhật, trang không cuộn, Ctrl+wheel OK); regression 7/7 e2e cũ + perf-check --assert pass; vitest 97; tsc/eslint/build sạch; README + PLAN.md cập nhật | Trace `setBoundingBox` trong trang chứng minh bb cuối khớp từng chữ số — công cụ debug `__geoDraw.board/boardZoom/viewSpan` giữ lại cho tương lai |
 | 2026-08-24 | **GĐ7-B0→B3 xong**: `board.ts` thêm panSession + beginPan/movePan/endPan/isPanning; `main.ts` wiring chuột giữa + kéo vùng trống + pointer capture + early-return khi panning; `factory.ts` `applyStylePatch` tách fontSize cho labeled point; `property-panel.ts` FONT_LIKE + appendFontSize (A−/A+); CSS panning cursor + font-size-value; status bar cập nhật text | 3 bug thật phát hiện/fix: `setAttribute` không nhận `label` (phải gọi `element.label.setAttribute`), fontSize điểm nằm ở label con, `pointerdown` return sớm khi `!activeTool` chặn pan giữa. Bước tiếp: B4 e2e-gd7 + B5 nghiệm thu |
+| 2026-08-24 | Chốt plan GĐ8 (`planGD8.md`) với user: replace-first + confirm · T3 đoạn tiếp tuyến điểm tĩnh · dấu vuông ở chân cao · dropdown header tái dụng ContextMenuUI | Spike JSXGraph: angle mặc định `orthoType:'square'` — góc 90° tự vẽ ô vuông, không cần attr mới |
+| 2026-08-24 | **GĐ8-B0→B2 xong**: `createAltitude` nhận opts ép tên chân; `createRightAngleMark` + replay; exporter macro `\tkzMarkRightAngle` (role hoặc deg≈90) + coordinate ô vuông; golden 16 phủ cả 2 nhánh | vitest 99/99 (2 golden mới tự ghi) |
+| 2026-08-24 | **GĐ8-B3→B4 xong**: `insertTemplate` (confirm → cancel tool → batch remove-all + build → zoomFit), nút `#templatesBtn` + dropdown, `__geoDraw.insertTemplateById/templates`, `scripts/e2e-gd8.mjs` | 2 bug thật: 2 instance ContextMenuUI làm e2e-history strict-mode fail → tái dụng 1 instance; JSXGraph tự tên segment/angle (a,b,c/k_a) → assertion e2e chỉ so tên điểm |
+| 2026-08-24 | **GĐ8-B5 xong — GĐ8 HOÀN TẤT**: e2e-gd8 pass (T1 17 · T2/T3 10 · undo 1 lần trả nguyên hình · OA=OB=3.0000); regression 8/8 e2e cũ + perf-check --assert; vitest 99; tsc/eslint/build sạch; README + PLAN.md cập nhật | GĐ7 vẫn còn B4–B5 (e2e-gd7 + nghiệm thu) — tiếp tục khi quay lại |
+| 2026-08-24 | **GĐ8 bugfix theo test chi tiết của user**: (1) dấu vuông 270° tại D/E/H — `createRightAngleMark` tự hoán đổi cánh khi cross-product âm (sweep CCW về 90°, idempotent); (2) T1 B/C cùng đáy y=−2; (3) T2 zoom=200% — `GeoBoard.setZoom` + `TemplateDescriptor.zoom`; (4) T3 S=(8,0) + tiếp tuyến thành tia | Bug thật mới: filter `typeof X==='function'` khớp nhầm segment/angle (có method X trả NaN) nhiễm bbox zoom → lọc theo record.elType. e2e-gd8 mở rộng + 8/8 cũ + perf pass; screenshot 3 mẫu xác nhận ô vuông đúng |
+| 2026-08-24 | **GĐ8 chỉnh round 2**: T1 A=(−1.3341,3.9554) + zoom 140% (B/C tính lại trên vòng qua A giữ tính nội tiếp); T3 zoom 100% + nối thêm OA, OB (12 obj) | e2e-gd8 assert mới (tọa độ A, \|OA\|=\|OB\|=\|OC\|, zoom từng mẫu, count 12) PASS; regression 8/8 cũ + perf + vitest 99 pass |

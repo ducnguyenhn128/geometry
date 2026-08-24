@@ -8,6 +8,10 @@ Kèm preview biên dịch ngay trong app (chế độ tọa độ).
 
 - **Vẽ**: điểm, đoạn thẳng, đường thẳng, tia, đường tròn (tâm–điểm / qua 3 điểm),
   cung qua 3 điểm, đa giác, góc, văn bản.
+- **Mẫu hình có sẵn**: nút hình khối ở header chèn nhanh 3 hình chuẩn — tam giác nhọn
+  nội tiếp (O) + 3 đường cao, tam giác vuông tại A + đường cao AH (tự zoom 200%),
+  đường tròn (O,R) + 2 tia tiếp tuyến từ S — kèm dấu góc vuông ở chân cao; chèn =
+  1 đơn vị undo (Ctrl+Z trả nguyên hình cũ), xuất TikZ có `\tkzMarkRightAngle`.
 - **Dựng**: giao điểm, trung điểm, trung trực, vuông góc, đường cao, song song,
   phân giác, tiếp tuyến (ngoài vòng → 2 tuyến; trên vòng → 1; trong vòng → báo lỗi thân thiện).
 - **Đo & ký hiệu**: số đo góc, độ dài đoạn, dấu góc vuông, dấu bằng cạnh (tick marks).

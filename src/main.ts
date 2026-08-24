@@ -1,5 +1,6 @@
 import './styles/jsxgraph.css';
 import './styles/app.css';
+import type JXG from 'jsxgraph';
 import { GeoBoard } from './engine/board';
 import { GeometryFactory } from './engine/factory';
 import { HistoryManager } from './engine/history';
@@ -31,6 +32,8 @@ import { TikZPanelUI } from './ui/tikz-panel';
 import { TikZPreviewService } from './tikzjax-preview';
 import { exportTikZ } from './tikz/exporter';
 import type { ExportOptions } from './tikz/types';
+import { TEMPLATES } from './templates';
+import type { TemplateDescriptor } from './templates';
 
 const $id = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -52,11 +55,15 @@ declare global {
       /** Debug/perf: đổi tọa độ màn hình (px trong #jxgbox) sang thế giới */
       screenToWorld(sx: number, sy: number): { x: number; y: number };
       /** Debug/e2e GĐ6: mức zoom hiện tại (1 = 100%) */
-      boardZoom(): number;
-      /** Debug/e2e GĐ6: bề rộng khung nhìn tính theo đơn vị thế giới */
-      viewSpan(): number;
-      /** Debug: truy cập GeoBoard wrapper (zoom trace, test...) */
-      board: GeoBoard;
+  boardZoom(): number;
+  /** Debug/e2e GĐ6: bề rộng khung nhìn tính theo đơn vị thế giới */
+  viewSpan(): number;
+  /** Debug/e2e GĐ8: chèn mẫu hình theo id (không confirm) */
+  insertTemplateById(id: string): void;
+  /** Debug/e2e GĐ8: danh sách mẫu hình {id, label} */
+  templates(): { id: string; label: string }[];
+  /** Debug: truy cập GeoBoard wrapper (zoom trace, test...) */
+  board: GeoBoard;
     };
   }
 }
@@ -442,16 +449,63 @@ const toggleVisibilityOfSelection = (): void => {
   host.setStatus(hide ? `Đã ẩn ${els.length} đối tượng` : `Đã hiện ${els.length} đối tượng`);
 };
 
+/** GĐ8: xóa mọi đối tượng managed — dùng chung cho "Xóa tất cả" và chèn mẫu hình. */
+const removeEverything = (): void => {
+  for (const m of [...factory.getAllManaged()]) factory.remove(m.element);
+};
+
+/** Nhóm elType có tọa độ điểm thật — dùng để tính bbox tâm khung khi chèn mẫu. */
+const POINT_LIKE_EL_TYPES = ['point', 'glider', 'intersection', 'midpoint'];
+
 const removeAllObjects = (): void => {
   const total = factory.getAllManaged().length;
   if (total === 0 || !window.confirm(`Xóa toàn bộ ${total} đối tượng?`)) return;
   history.beginBatch();
   try {
-    for (const m of [...factory.getAllManaged()]) factory.remove(m.element);
+    removeEverything();
   } finally {
     history.endBatch();
   }
   host.setStatus(`Đã xóa tất cả (${total} đối tượng)`);
+};
+
+// --- GĐ8: mẫu hình có sẵn ---
+const insertTemplate = (template: TemplateDescriptor): void => {
+  if (
+    factory.getAllManaged().length > 0 &&
+    !window.confirm('Chèn mẫu sẽ thay thế hình hiện tại. Tiếp tục?')
+  ) {
+    return;
+  }
+  activeTool?.cancel();
+  selection.clear();
+  history.beginBatch();
+  try {
+    removeEverything();
+    template.build(factory);
+  } finally {
+    history.endBatch();
+  }
+  if (template.zoom) {
+    // Canh tâm khung theo bbox các ĐIỂM của hình vừa tạo rồi đặt zoom chính xác.
+    // Lọc theo elType của record — KHÔNG dùng typeof element.X (segment/angle
+    // cũng có method X trong bundle, gọi không đối số trả NaN làm nhiễm bbox).
+    const pts = factory
+      .getAllManaged()
+      .filter((m) => POINT_LIKE_EL_TYPES.includes(m.record.elType))
+      .map((m) => m.element as JXG.Point);
+    const center =
+      pts.length > 0
+        ? {
+            x: (Math.min(...pts.map((p) => p.X())) + Math.max(...pts.map((p) => p.X()))) / 2,
+            y: (Math.min(...pts.map((p) => p.Y())) + Math.max(...pts.map((p) => p.Y()))) / 2,
+          }
+        : undefined;
+    board.setZoom(template.zoom, center);
+  } else {
+    board.zoomFit();
+  }
+  host.setStatus(`Đã chèn mẫu "${template.label}"`);
 };
 
 // --- GĐ3-B4: context menu trên canvas ---
@@ -502,6 +556,22 @@ canvasEl.addEventListener('contextmenu', (e) => {
     { label: 'Xóa', icon: 'fa-trash-can', shortcut: 'Del', danger: true, action: deleteSelectedObjects },
   ];
   contextMenu.open(e.clientX, e.clientY, items);
+});
+
+// GĐ8: dropdown mẫu hình — TÁI DỤNG instance contextMenu duy nhất (tránh 2 menu
+// .context-menu song song gây ambiguity cho e2e strict-mode).
+$id<HTMLButtonElement>('templatesBtn').addEventListener('click', () => {
+  const btn = $id<HTMLButtonElement>('templatesBtn');
+  const rect = btn.getBoundingClientRect();
+  contextMenu.open(
+    rect.left,
+    rect.bottom + 4,
+    TEMPLATES.map((t) => ({
+      label: t.label,
+      icon: 'fa-shapes',
+      action: () => insertTemplate(t),
+    })),
+  );
 });
 
 installKeyboardShortcuts({
@@ -608,6 +678,16 @@ window.__geoDraw = {
     const bb = board.jxgBoard.getBoundingBox();
     return bb[2] - bb[0];
   },
+  insertTemplateById: (id: string): void => {
+    const template = TEMPLATES.find((t) => t.id === id);
+    if (!template) {
+      host.setStatus(`Không có mẫu hình id=${id}`);
+      return;
+    }
+    insertTemplate(template);
+  },
+  templates: (): { id: string; label: string }[] =>
+    TEMPLATES.map(({ id, label }) => ({ id, label })),
   board,
 };
 

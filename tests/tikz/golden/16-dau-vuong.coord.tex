@@ -1,0 +1,36 @@
+\documentclass[border=5mm]{standalone}
+\usepackage[T5]{fontenc}
+\begin{document}
+\begin{tikzpicture}
+% --- Điểm B
+\coordinate (B) at (0,0);
+% --- Điểm C
+\coordinate (C) at (6,0);
+% --- Điểm A
+\coordinate (A) at (2,2.8284);
+% --- Giao điểm H
+\coordinate (H) at (2,0);
+% --- Đoạn thẳng
+\draw (A) -- (B);
+% --- Đoạn thẳng
+\draw (B) -- (C);
+% --- Đoạn thẳng
+\draw (C) -- (A);
+% --- Góc
+\draw (1.7979,2.5427) -- (2.0837,2.3406) -- (2.2858,2.6264);
+% --- Đoạn thẳng
+\draw (B) -- (C);
+% --- Đoạn thẳng
+\draw (A) -- (H);
+% --- Góc
+\draw (2,0.35) -- (2.35,0.35) -- (2.35,0);
+\fill (B) circle (1.6pt);
+\fill (C) circle (1.6pt);
+\fill (A) circle (1.6pt);
+\fill (H) circle (1.6pt);
+\node[left] at (-0.2694,-0.0762) {$B$};
+\node[right] at (6.2745,-0.0554) {$C$};
+\node[above] at (1.9358,3.101) {$A$};
+\node[below left] at (1.8383,-0.2286) {$H$};
+\end{tikzpicture}
+\end{document}

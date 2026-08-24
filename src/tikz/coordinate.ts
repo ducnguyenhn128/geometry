@@ -186,6 +186,33 @@ const emitAngleSectorCoord = (ctx: Ctx, rec: CreationRecord): void => {
   );
 };
 
+/**
+ * GĐ8: dispatcher dấu góc — right-angle (theo params.role hoặc góc ≈90°, khớp
+ * canvas JSXGraph) vẽ ô vuông nhỏ, còn lại sector như cũ.
+ */
+const emitAngleMarkCoord = (ctx: Ctx, rec: CreationRecord): void => {
+  const [sId, vId, eId] = rec.parentIds;
+  const s = ctx.resolve(sId);
+  const v = ctx.resolve(vId);
+  const e = ctx.resolve(eId);
+  if (rec.params.role !== 'right-angle' && Math.abs(angleValueDeg(s, v, e) - 90) >= 1) {
+    emitAngleSectorCoord(ctx, rec);
+    return;
+  }
+  if (!isVisible(rec)) return;
+  const r = 0.35 * scaleFactor(ctx);
+  const l1 = Math.hypot(s.x - v.x, s.y - v.y) || 1;
+  const l2 = Math.hypot(e.x - v.x, e.y - v.y) || 1;
+  const u1 = { x: (s.x - v.x) / l1, y: (s.y - v.y) / l1 };
+  const u2 = { x: (e.x - v.x) / l2, y: (e.y - v.y) / l2 };
+  const p1 = { x: v.x + r * u1.x, y: v.y + r * u1.y };
+  const pm = { x: v.x + r * (u1.x + u2.x), y: v.y + r * (u1.y + u2.y) };
+  const p2 = { x: v.x + r * u2.x, y: v.y + r * u2.y };
+  ctx.drawLines.push(
+    `\\draw${strokeOptsCoord(ctx, rec)} (${fmtTikZNumber(p1.x)},${fmtTikZNumber(p1.y)}) -- (${fmtTikZNumber(pm.x)},${fmtTikZNumber(pm.y)}) -- (${fmtTikZNumber(p2.x)},${fmtTikZNumber(p2.y)});`,
+  );
+};
+
 const emitTextOrMeasurementCoord = (ctx: Ctx, rec: CreationRecord): void => {
   const kind = rec.params.kind as string | undefined;
   const colorOpt = (() => {
@@ -334,7 +361,7 @@ export const emitCoordinateRecord = (ctx: Ctx, rec: CreationRecord): void => {
       break;
     }
     case 'angle':
-      emitAngleSectorCoord(ctx, rec);
+      emitAngleMarkCoord(ctx, rec);
       break;
     case 'text':
     case 'measurement':

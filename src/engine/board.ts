@@ -205,6 +205,25 @@ export class GeoBoard {
     this.onZoomChangedCb?.(this.getZoomFactor());
   }
 
+  /**
+   * GĐ8: đặt mức zoom CHÍNH XÁC (2 = 200%) quanh tâm chỉ định (mặc định: tâm
+   * khung nhìn hiện tại). Cùng cơ chế zoomAtCursor: bb hiện tại đã đúng tỉ lệ
+   * pixel (keepaspectratio + mode 'update'), scale đều quanh tâm rồi
+   * setBoundingBox(..., 'update') → zoomX nhân đúng k, không drift, không pad.
+   */
+  setZoom(targetFactor: number, center?: { x: number; y: number }): void {
+    const cur = this.getZoomFactor();
+    const k = targetFactor / cur;
+    if (!Number.isFinite(k) || k <= 0) return;
+    const bb = this.jxgBoard.getBoundingBox(); // [xmin, ymax, xmax, ymin]
+    const cx = center?.x ?? (bb[0] + bb[2]) / 2;
+    const cy = center?.y ?? (bb[1] + bb[3]) / 2;
+    const w = (bb[2] - bb[0]) / k;
+    const h = (bb[1] - bb[3]) / k;
+    this.jxgBoard.setBoundingBox([cx - w / 2, cy + h / 2, cx + w / 2, cy - h / 2], true, 'update');
+    this.onZoomChangedCb?.(this.getZoomFactor());
+  }
+
   /** Đăng ký callback chạy sau mỗi lần zoom (scroll/nút/Fit) — cập nhật % UI. */
   onZoomChanged(cb: (factor: number) => void): void {
     this.onZoomChangedCb = cb;

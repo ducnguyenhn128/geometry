@@ -182,6 +182,16 @@ export const emitMacroRecord = (ctx: Ctx, rec: CreationRecord): void => {
     case 'angle': {
       if (!isVisible(rec)) break;
       const [s, v, e] = rec.parentIds.map((id) => pointName(ctx, id));
+      // GĐ8: dấu vuông — theo params.role hoặc góc thực ≈90° (khớp canvas JSXGraph).
+      const deg = angleValueDeg(
+        ctx.resolve(rec.parentIds[0]),
+        ctx.resolve(rec.parentIds[1]),
+        ctx.resolve(rec.parentIds[2]),
+      );
+      if (rec.params.role === 'right-angle' || Math.abs(deg - 90) < 1) {
+        ctx.drawLines.push(`\\tkzMarkRightAngle[size=.5](${s},${v},${e})`);
+        break;
+      }
       const fill = fillOpts(ctx, rec).replace('[', '').replace(']', '');
       const extra = fill ? `,${fill}` : '';
       ctx.drawLines.push(`\\tkzMarkAngle[size=.5${extra}](${s},${v},${e})`);

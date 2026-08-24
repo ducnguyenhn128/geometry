@@ -388,6 +388,53 @@ export class GeometryFactory {
     ) as JXG.Angle;
   }
 
+  /**
+   * GĐ8: dấu góc vuông — element angle với radius cố định nhỏ. JSXGraph mặc định
+   * `orthoType:'square'` + sensitivity 1° → góc ≈90° tự vẽ ô vuông, lệch thì về sector.
+   * `params.role='right-angle'` để exporter sinh \tkzMarkRightAngle / ô vuông.
+   *
+   * Bugfix 270°: JSXGraph vẽ sector CCW từ cánh 1 → cánh 2. Nếu thứ tự cánh cho
+   * sweep CCW = 270° thì `trueAngle` = 270, không rơi vào ngưỡng ortho → ra
+   * sector pac-man. Đo cross-product (armStart−v)×(armEnd−v): âm → hoán đổi hai
+   * cánh để sweep CCW = 90°. Idempotent với replay (đã swap thì cross > 0).
+   */
+  createRightAngleMark(
+    armStart: JXG.Point,
+    vertex: JXG.Point,
+    armEnd: JXG.Point,
+    opts?: CreateOpts,
+  ): JXG.Angle {
+    const cross =
+      (armStart.X() - vertex.X()) * (armEnd.Y() - vertex.Y()) -
+      (armStart.Y() - vertex.Y()) * (armEnd.X() - vertex.X());
+    const [s, e] = cross < 0 ? [armEnd, armStart] : [armStart, armEnd];
+    const el = this.jxgBoard.create(
+      'angle',
+      [s, vertex, e],
+      this.attrs(opts, {
+        radius: 0.4,
+        name: '',
+        strokeColor: THEME.primary,
+        strokeWidth: 1.5,
+        fillColor: THEME.primary,
+        fillOpacity: 0.15,
+        highlightFillOpacity: 0.25,
+        withLabel: false,
+        orthoType: 'square',
+        orthoSensitivity: 2,
+        fixed: !this.interactive,
+      }),
+    ) as JXG.Angle;
+    return this.manage(
+      el,
+      'angle',
+      'angle',
+      [s.id, vertex.id, e.id],
+      { role: 'right-angle' },
+      opts?.reuse,
+    ) as JXG.Angle;
+  }
+
   createText(x: number, y: number, content: string, opts?: CreateOpts): JXG.Text {
     const el = this.createEl<JXG.Text>(
       'text',
@@ -461,8 +508,13 @@ export class GeometryFactory {
     ) as JXG.Line;
   }
 
-  createAltitude(vertex: JXG.Point, side: JXG.Line): { foot: JXG.Point; segment: JXG.Line } {
-    const foot = this.buildAltitudeFoot(vertex, side);
+  /** GĐ8: opts cho phép ép tên chân đường cao (D/E/F/H) khi dựng mẫu hình. */
+  createAltitude(
+    vertex: JXG.Point,
+    side: JXG.Line,
+    opts?: CreateOpts,
+  ): { foot: JXG.Point; segment: JXG.Line } {
+    const foot = this.buildAltitudeFoot(vertex, side, opts);
     const segment = this.buildAltitudeSegment(vertex, foot);
     return { foot, segment };
   }
@@ -829,6 +881,9 @@ export class GeometryFactory {
       case 'polygon':
         return this.createPolygon(record.parentIds.map((_, i) => point(i)), o);
       case 'angle':
+        if (p.role === 'right-angle') {
+          return this.createRightAngleMark(point(0), point(1), point(2), o);
+        }
         return this.createAngle(point(0), point(1), point(2), o);
       case 'text':
         return this.createText(num('x'), num('y'), String(p.content ?? ''), o);

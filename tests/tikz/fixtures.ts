@@ -149,6 +149,16 @@ class Builder {
     return this.push({ elType: 'angle', jxgType: 'angle', parentIds: [s.uid, v.uid, e.uid], params: {} });
   }
 
+  /** GĐ8: dấu góc vuông có params.role — nhánh export \tkzMarkRightAngle / ô vuông. */
+  rightAngle(s: CreationRecord, v: CreationRecord, e: CreationRecord): void {
+    this.push({
+      elType: 'angle',
+      jxgType: 'angle',
+      parentIds: [s.uid, v.uid, e.uid],
+      params: { role: 'right-angle' },
+    });
+  }
+
   lengthMeas(seg: CreationRecord): void {
     this.push({ elType: 'measurement', jxgType: 'text', parentIds: [seg.uid], params: { kind: 'length' } });
   }
@@ -320,6 +330,23 @@ export const SHAPES: Record<string, ShapeDef> = {
     const F = b.point('F', 16, 0);
     // cung qua 3 điểm trên đường tròn tâm (14,0) bán kính 2
     b.arc(S, N, F);
+  },
+
+  '16-dau-vuong': (b) => {
+    // Tam giác vuông tại A: B=(0,0), C=(6,0), A=(2, 2√2) — AB·AC = 0 chính xác.
+    const B = b.point('B', 0, 0);
+    const C = b.point('C', 6, 0);
+    const A = b.point('A', 2, 2 * Math.sqrt(2));
+    b.segment(A, B);
+    b.segment(B, C);
+    b.segment(C, A);
+    // Nhánh role='right-angle' tại đỉnh A.
+    b.rightAngle(B, A, C);
+    // Nhánh auto (params rỗng nhưng góc thực = 90°) tại chân đường cao H=(2,0).
+    const bc = b.segment(B, C);
+    const hA = b.altitudeFoot(A, bc, 'H');
+    b.altitudeSegment(A, hA);
+    b.angle(A, hA, C);
   },
 };
 
