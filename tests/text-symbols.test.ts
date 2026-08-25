@@ -10,8 +10,8 @@ import {
 } from '../src/tools/text-symbols';
 
 describe('TEXT_SIZE_PRESETS — GĐ11', () => {
-  it('đủ 5 mức chốt với user: 18/22/26/30/34', () => {
-    expect(TEXT_SIZE_PRESETS.map((p) => p.px)).toEqual([18, 22, 26, 30, 34]);
+  it('đủ 5 mức: 18/22/26/30/60 (XL nâng 34→60 theo yêu cầu)', () => {
+    expect(TEXT_SIZE_PRESETS.map((p) => p.px)).toEqual([18, 22, 26, 30, 60]);
     expect(DEFAULT_TEXT_SIZE_ID).toBe('normal');
     expect(presetById('normal').px).toBe(26);
   });
@@ -25,9 +25,11 @@ describe('nearestPreset', () => {
   it('map px gốc về preset gần nhất', () => {
     expect(nearestPreset(26).id).toBe('normal');
     expect(nearestPreset(19).id).toBe('tiny');
-    expect(nearestPreset(34).id).toBe('xl');
+    expect(nearestPreset(34).id).toBe('large'); // gần 30 hơn 60
+    expect(nearestPreset(45).id).toBe('large'); // đúng giữa 30/60 → giữ thứ tự khai báo
     expect(nearestPreset(10).id).toBe('tiny'); // dưới dải → tiny
-    expect(nearestPreset(60).id).toBe('xl'); // trên dải → xl
+    expect(nearestPreset(60).id).toBe('xl'); // khớp chuẩn
+    expect(nearestPreset(80).id).toBe('xl'); // trên dải → xl
   });
 
   it('drift ±1 sau nhân/chia fontScale vẫn về đúng preset', () => {

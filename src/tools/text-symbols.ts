@@ -14,13 +14,13 @@ export interface TextSizePreset {
   readonly px: number;
 }
 
-/** Chốt với user GĐ11: dải 18–34px. */
+/** Chốt với user GĐ11: dải 18–60px (XL nâng 34→60 theo yêu cầu). */
 export const TEXT_SIZE_PRESETS: readonly TextSizePreset[] = [
   { id: 'tiny', label: 'Rất nhỏ', shortLabel: 'T', px: 18 },
   { id: 'small', label: 'Nhỏ', shortLabel: 'S', px: 22 },
   { id: 'normal', label: 'Vừa', shortLabel: 'N', px: 26 },
   { id: 'large', label: 'To', shortLabel: 'L', px: 30 },
-  { id: 'xl', label: 'Rất to', shortLabel: 'XL', px: 34 },
+  { id: 'xl', label: 'Rất to', shortLabel: 'XL', px: 60 },
 ];
 
 export const DEFAULT_TEXT_SIZE_ID: TextSizeId = 'normal';

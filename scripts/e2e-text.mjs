@@ -62,9 +62,9 @@ const run = async () => {
       .evaluate((el) => el.classList.contains('active')),
     'Chip XL không active sau khi bấm',
   );
-  // Preview font-size của ô nhập = px gốc × hệ số tổng thể (mặc định 100% → 34px)
+  // Preview font-size của ô nhập = px gốc × hệ số tổng thể (mặc định 100% → 60px)
   const previewFont = await editorInput.evaluate((el) => Number.parseFloat(el.style.fontSize));
-  ok(previewFont === 34, `Preview cỡ chữ phải 34px, nhận ${previewFont}`);
+  ok(previewFont === 60, `Preview cỡ chữ phải 60px, nhận ${previewFont}`);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(250);
   ok(!(await editorBox.isVisible()), 'Enter phải commit và đóng editor');
@@ -82,9 +82,9 @@ const run = async () => {
   });
   ok(textRec.content === '△ABC ∽ △DEF', `record.content sai: "${textRec.content}"`);
   // fontSize nằm ở attrs lúc tạo (replay tính lại scaledFont) — đọc hiệu lực:
-  ok(textRec.effectiveFont === 34, `cỡ chữ hiệu lực phải 34, nhận ${textRec.effectiveFont}`);
+  ok(textRec.effectiveFont === 60, `cỡ chữ hiệu lực phải 60, nhận ${textRec.effectiveFont}`);
   ok(textRec.ops === 1, `Tạo chữ phải đúng 1 op create, có ${textRec.ops}`);
-  console.log('Commit: record content + cỡ chữ hiệu lực 34 + đúng 1 op create OK');
+  console.log('Commit: record content + cỡ chữ hiệu lực 60 + đúng 1 op create OK');
 
   // --- 4. Click ngoài để commit (thay vì Enter): tạo chữ thứ hai ---
   await page.locator('#jxgbox').click({ position: { x: 420, y: 320 } });
@@ -118,8 +118,8 @@ const run = async () => {
     await sizeRow
       .locator('.btn.active')
       .getAttribute('title')
-      .then((t) => t?.includes('34')),
-    'Chip active phải là XL (34px)',
+      .then((t) => t?.includes('60')),
+    'Chip active phải là XL (60px)',
   );
   const editBtn = page.locator('.prop-row button:has-text("Sửa nội dung…")');
   ok(await editBtn.isVisible(), 'Panel thiếu nút Sửa nội dung…');

@@ -42,8 +42,8 @@ const BASE_MEASUREMENT_FONT = 13;
 /** Fallback cho text không ghi rõ fontSize (file cũ trước GĐ11). */
 const BASE_TEXT_FONT = 14;
 export const FONT_SIZE_MIN = 8;
-// GĐ11: preset chữ lên tới 34px gốc × fontScale tới 200% = 68 → trần nâng từ 36.
-export const FONT_SIZE_MAX = 72;
+// GĐ11: preset chữ lên tới 60px gốc × fontScale tới 300% = 180 → trần nâng từ 72.
+export const FONT_SIZE_MAX = 180;
 export const FONT_SCALE_MIN = 0.5;
 export const FONT_SCALE_MAX = 3;
 /** Các mức cỡ chữ tổng thể của cụm A−/%/A+ ở header (hệ số). */
@@ -474,7 +474,8 @@ export class GeometryFactory {
         strokeColor: THEME.ink,
         anchorX: 'left',
         anchorY: 'middle',
-        highlightStrokeColor: THEME.selection,
+        // Fix GĐ11: tắt highlight JSXGraph — hover/click không nhuộm cam chữ.
+        highlight: false,
         fixed: !this.interactive,
         display: 'internal',
       }),

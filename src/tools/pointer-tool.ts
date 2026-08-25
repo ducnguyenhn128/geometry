@@ -113,6 +113,9 @@ export class SelectionManager {
   }
 
   private applyHighlight(el: JXG.GeometryElement): void {
+    // Fix GĐ11: phần tử CHỮ (text + measurement cùng jxgType 'text') không nhuộm
+    // màu khi chọn — strokeColor của text là màu chữ, đổi sẽ cam cả dòng chữ.
+    if (el.elType === 'text') return;
     const vp = el.visProp as Record<string, unknown>;
     const saved: SavedStyle = {};
     if ('strokeColor' in vp) saved.strokeColor = evaluate(vp.strokeColor);

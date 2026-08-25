@@ -92,12 +92,13 @@ const run = async () => {
     window.__geoDraw.selection.set([f.getElementById(window.__gd7.text)]);
   });
   await page.waitForTimeout(150);
-  const minusBtn = page.locator('.property-panel .font-size-row .btn').first();
-  await minusBtn.click(); // 14 → 13
-  await minusBtn.click(); // 13 → 12
+  // GĐ11: text đổi cỡ qua 5 chip preset (stepper A−/A+ chỉ còn cho điểm/số đo)
+  const smallChip = page.locator('.property-panel .btn[title*="(22px)"]');
+  ok(await smallChip.count(), 'không thấy chip cỡ chữ preset cho văn bản');
+  await smallChip.click(); // → preset small = 22px
   await page.waitForTimeout(150);
   const textFontAfter = await fontOf('text');
-  ok(textFontAfter === 12, `A− ×2 phải đưa văn bản xuống 12, nhận ${textFontAfter}`);
+  ok(textFontAfter === 22, `chip small phải đưa văn bản lên 22, nhận ${textFontAfter}`);
 
   await page.evaluate(() => {
     const f = window.__geoDraw.factory;
