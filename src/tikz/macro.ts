@@ -2,7 +2,7 @@ import type { CreationRecord } from '../engine/types';
 import { arcRangeOf, circumcircleOf, type Vec2 } from '../geometry/math';
 import { formatNumber } from '../utils/math';
 import { fmtTikZNumber, labelPosWord } from './format';
-import { escapeLatexText } from './names';
+import { escapeLatexText, latexMathSymbols } from './names';
 import {
   blockComment,
   isVisible,
@@ -123,7 +123,7 @@ const emitTextOrMeasurement = (ctx: Ctx, rec: CreationRecord): void => {
   const s = ctx.opts.scale > 0 ? ctx.opts.scale : 1;
   const x = Number(rec.params.x ?? 0) * s;
   const y = Number(rec.params.y ?? 0) * s;
-  const content = escapeLatexText(String(rec.params.content ?? ''));
+  const content = latexMathSymbols(escapeLatexText(String(rec.params.content ?? '')));
   ctx.drawLines.push(`\\node[anchor=west] at (${fmtTikZNumber(x)},${fmtTikZNumber(y)}) {${content}};`);
 };
 

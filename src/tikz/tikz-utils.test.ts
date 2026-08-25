@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { escapeLatexText, HelperNamePool, collectUsedNames } from './names';
+import { escapeLatexText, HelperNamePool, collectUsedNames, latexMathSymbols } from './names';
 import { fmtTikZNumber, labelPosWord } from './format';
 
 describe('fmtTikZNumber', () => {
@@ -35,6 +35,32 @@ describe('escapeLatexText', () => {
     expect(escapeLatexText('\\frac{1}{2}')).toBe(
       '\\textbackslash{}frac\\{1\\}\\{2\\}',
     );
+  });
+});
+
+describe('latexMathSymbols — GĐ11', () => {
+  it('map ký hiệu toán Unicode sang macro LaTeX', () => {
+    expect(latexMathSymbols('△ABC')).toBe('$\\triangle$ABC');
+    expect(latexMathSymbols('△ABC ∽ △DEF')).toBe(
+      '$\\triangle$ABC $\\sim$ $\\triangle$DEF',
+    );
+    expect(latexMathSymbols('∠B = 45°')).toBe('$\\angle$B = 45$^\\circ$');
+    expect(latexMathSymbols('AB ⊥ CD, AB ∥ CD')).toBe(
+      'AB $\\perp$ CD, AB $\\parallel$ CD',
+    );
+    expect(latexMathSymbols('⌒AB ≅ ⊙O ∼ x')).toBe(
+      '$\\frown$AB $\\cong$ $\\odot$O $\\sim$ x',
+    );
+  });
+
+  it('không đụng chuỗi không có ký hiệu', () => {
+    expect(latexMathSymbols('Diện tích = 12')).toBe('Diện tích = 12');
+    expect(latexMathSymbols('')).toBe('');
+  });
+
+  it('kết hợp sau escapeLatexText (thứ tự dùng trong exporter)', () => {
+    const out = latexMathSymbols(escapeLatexText('△_1 50%'));
+    expect(out).toBe('$\\triangle$\\_1 50\\%');
   });
 });
 

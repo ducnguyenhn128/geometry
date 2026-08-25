@@ -109,6 +109,30 @@ export class SmartPicker {
     return null;
   }
 
+  /**
+   * GĐ11: hit-test PHẦN TỬ CHỮ (elType 'text') theo tọa độ màn hình —
+   * SmartPicker.pick không thấy text nên double-click-sửa-ở main.ts dùng hàm này.
+   * Trả về element JXG.Text trúng bbox DOM (đúng cả khi chữ đã bị kéo lệch).
+   */
+  pickTextAt(evt: { clientX: number; clientY: number }, padPx = 4): JXG.Text | null {
+    for (const m of this.managedElements()) {
+      if (m.record.elType !== 'text') continue;
+      const node = (m.element as JXG.Text).rendNode as unknown as SVGTextElement | undefined;
+      if (!node || !node.isConnected) continue;
+      const r = node.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue; // ẩn (display:none)
+      if (
+        evt.clientX >= r.left - padPx &&
+        evt.clientX <= r.right + padPx &&
+        evt.clientY >= r.top - padPx &&
+        evt.clientY <= r.bottom + padPx
+      ) {
+        return m.element as JXG.Text;
+      }
+    }
+    return null;
+  }
+
   private managedElements(): import('../engine/types').ManagedElement[] {
     return this.factory.getAllManaged().filter((m) => !this.factory.isGhost(m.element));
   }

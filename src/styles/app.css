@@ -592,6 +592,124 @@ body {
 }
 
 /* ========================================= */
+/* GĐ11 — Editor chữ nổi trên canvas         */
+/* ========================================= */
+.text-editor {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(340px, calc(100% - 16px));
+  padding: 8px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+}
+
+.text-editor[hidden] {
+  display: none;
+}
+
+.text-editor-input-row {
+  display: flex;
+  gap: 6px;
+}
+
+.text-editor-input {
+  flex: 1;
+  min-width: 0;
+  border: 1.5px solid var(--primary);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 14px; /* JS ghi đè theo preset × fontScale */
+  color: var(--text-primary);
+  background: var(--bg-secondary);
+}
+
+.text-editor-suggest {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.text-editor-suggest[hidden] {
+  display: none;
+}
+
+.text-editor-suggest-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 9px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.text-editor-suggest-item:hover,
+.text-editor-suggest-item.active {
+  background: var(--primary-light);
+}
+
+.suggest-symbol {
+  width: 22px;
+  font-size: 15px;
+  color: var(--primary);
+  text-align: center;
+  flex: none;
+}
+
+.suggest-name {
+  font-size: 12.5px;
+  color: var(--text-primary);
+  flex: none;
+}
+
+.suggest-sample {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.text-editor-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.text-editor-tools .btn-row .btn {
+  border: 1px solid var(--border);
+}
+
+.text-symbol-btn {
+  min-width: 32px;
+  font-size: 14px;
+}
+
+.text-size-chip.active {
+  background: var(--primary-light);
+  box-shadow: inset 0 0 0 1.5px var(--primary);
+  color: var(--primary);
+}
+
+.text-editor-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* ========================================= */
 /* GĐ5-B2 Responsive — desktop ≥1025px không đổi pixel nào */
 /* ========================================= */
 @media (max-width: 1024px) {

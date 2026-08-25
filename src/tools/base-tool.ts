@@ -4,6 +4,7 @@ import type { GeometryFactory } from '../engine/factory';
 import type { SmartPicker, PickTarget } from './picker';
 import type { PreviewPool } from './preview';
 import type { SelectionManager } from './pointer-tool';
+import type { TextEditorUI } from '../ui/text-editor';
 
 export interface ToolHost {
   board: GeoBoard;
@@ -11,6 +12,8 @@ export interface ToolHost {
   picker: SmartPicker;
   preview: PreviewPool;
   selection: SelectionManager;
+  /** GĐ11: editor chữ nổi trên canvas — TextTool mở khi click, main.ts mở khi double-click. */
+  textEditor: TextEditorUI;
   setStatus(message: string): void;
 }
 

@@ -361,6 +361,18 @@ export const SHAPES: Record<string, ShapeDef> = {
     const U = b.point('U', 8, 4);
     b.polygon([S, T, U], { fillColor: '#2563eb', fillOpacity: 0.25 });
   },
+
+  '18-text-ky-hieu': (b) => {
+    // GĐ11: text chứa ký hiệu toán Unicode → exporter phải map sang macro LaTeX.
+    const { A, B, C } = b.triangle();
+    void A;
+    void B;
+    void C;
+    b.text(0, -1, '△ABC ∽ △DEF');
+    b.text(0, -1.8, '∠B = 45°');
+    b.text(0, -2.6, 'AB ⊥ CD và AB ∥ EF');
+    b.text(0, -3.4, '⌒AB ≅ ⊙O');
+  },
 };
 
 export const buildShape = (id: string): ShapeFixture => {

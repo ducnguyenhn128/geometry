@@ -39,9 +39,11 @@ const MEASUREMENT_ATTRS = {
 /** Cỡ chữ GỐC (trước khi nhân hệ số tổng thể fontScale). */
 const BASE_POINT_LABEL_FONT = 13;
 const BASE_MEASUREMENT_FONT = 13;
+/** Fallback cho text không ghi rõ fontSize (file cũ trước GĐ11). */
 const BASE_TEXT_FONT = 14;
 export const FONT_SIZE_MIN = 8;
-export const FONT_SIZE_MAX = 36;
+// GĐ11: preset chữ lên tới 34px gốc × fontScale tới 200% = 68 → trần nâng từ 36.
+export const FONT_SIZE_MAX = 72;
 export const FONT_SCALE_MIN = 0.5;
 export const FONT_SCALE_MAX = 3;
 /** Các mức cỡ chữ tổng thể của cụm A−/%/A+ ở header (hệ số). */
@@ -123,6 +125,11 @@ interface CreateOpts {
   uid?: string;
   name?: string;
   reuse?: CreationRecord;
+}
+
+/** GĐ11: opts riêng cho text — fontSizePx là px GỐC (chưa nhân fontScale). */
+interface TextCreateOpts extends CreateOpts {
+  fontSizePx?: number;
 }
 
 /**
@@ -458,12 +465,12 @@ export class GeometryFactory {
     ) as JXG.Angle;
   }
 
-  createText(x: number, y: number, content: string, opts?: CreateOpts): JXG.Text {
+  createText(x: number, y: number, content: string, opts?: TextCreateOpts): JXG.Text {
     const el = this.createEl<JXG.Text>(
       'text',
       [x, y, content],
       this.attrs(opts, {
-        fontSize: this.scaledFont(BASE_TEXT_FONT),
+        fontSize: this.scaledFont(opts?.fontSizePx ?? BASE_TEXT_FONT),
         strokeColor: THEME.ink,
         anchorX: 'left',
         anchorY: 'middle',
@@ -473,6 +480,23 @@ export class GeometryFactory {
       }),
     );
     return this.manage(el, 'text', 'text', [], { x, y, content }, opts?.reuse) as JXG.Text;
+  }
+
+  /**
+   * GĐ11: sửa nội dung text đã có — mutate record + op `content` cho undo/replay.
+   * Nội dung rỗng không được phép (caller xử lý xóa phần tử trước khi gọi).
+   */
+  updateTextContent(element: JXG.Text, content: string): void {
+    const entry = this.managed.get(element.id);
+    if (!entry) return;
+    const prev = String(entry.record.params.content ?? '');
+    if (prev === content) return;
+    element.setText(content);
+    entry.record.params.content = content;
+    this.jxgBoard.update();
+    if (this.recording) {
+      this.history.push({ type: 'content', uid: entry.uid, from: prev, to: content });
+    }
   }
 
   // --- GĐ2: phép dựng ---
@@ -1086,6 +1110,15 @@ export class GeometryFactory {
       case 'rename': {
         const entry = this.managed.get(op.uid);
         if (entry) this.applyRename(entry, op.to);
+        break;
+      }
+      case 'content': {
+        const el = this.getElementById(op.uid);
+        const entry = el ? this.managed.get(op.uid) : undefined;
+        if (el && entry) {
+          (el as JXG.Text).setText(op.to);
+          entry.record.params.content = op.to;
+        }
         break;
       }
     }

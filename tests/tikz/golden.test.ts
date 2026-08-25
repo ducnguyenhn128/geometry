@@ -15,9 +15,9 @@ const resolverOf = (coords: Map<string, { x: number; y: number }>): PointResolve
   };
 };
 
-describe('golden-file TikZ export — 17 hình mẫu × 2 chế độ', () => {
-  it('đủ 17 hình mẫu khai báo', () => {
-    expect(SHAPE_IDS.length).toBe(17);
+describe('golden-file TikZ export — 18 hình mẫu × 2 chế độ', () => {
+  it('đủ 18 hình mẫu khai báo', () => {
+    expect(SHAPE_IDS.length).toBe(18);
   });
 
   for (const id of SHAPE_IDS) {

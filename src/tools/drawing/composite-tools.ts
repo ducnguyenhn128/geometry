@@ -119,10 +119,24 @@ export class TextTool extends BaseTool {
   readonly title = 'Văn bản';
   readonly shortcut = 't';
 
+  get steps(): string[] {
+    return [
+      'Văn bản — click vị trí cần viết chữ (gõ tắt: tg △ · dd ∽ · goc ∠ · vg ⊥ · ss ∥ · do °)',
+    ];
+  }
+
   onPress(target: PickTarget): void {
-    const content = window.prompt('Nội dung văn bản:');
-    if (content && content.trim()) {
-      this.host.factory.createText(target.pos.x, target.pos.y, content.trim());
-    }
+    this.host.textEditor.openNew(target.pos, {
+      onCommit: ({ content, fontSizePx }) => {
+        this.host.factory.createText(target.pos.x, target.pos.y, content, { fontSizePx });
+        this.host.setStatus('Đã thêm văn bản — click tiếp để viết chữ khác');
+      },
+    });
+  }
+
+  /** Đổi tool / Esc khi editor đang mở → đóng KHÔNG commit. */
+  cancel(): void {
+    this.host.textEditor.close();
+    super.cancel();
   }
 }

@@ -18,6 +18,7 @@ import type { MenuItem } from './ui/context-menu';
 import { ObjectListUI } from './ui/object-list';
 import { PropertyPanelUI } from './ui/property-panel';
 import { ToolbarUI } from './ui/toolbar';
+import { TextEditorUI } from './ui/text-editor';
 import { TYPE_LABELS_VI } from './engine/types';
 import type { CreationRecord, HistoryOp } from './engine/types';
 import {
@@ -98,6 +99,7 @@ const host: ToolHost = {
   picker,
   preview,
   selection: undefined as unknown as SelectionManager,
+  textEditor: undefined as unknown as TextEditorUI,
   setStatus: (msg: string) => {
     $id<HTMLSpanElement>('statusMessage').textContent = msg;
   },
@@ -115,6 +117,7 @@ const selectTool = (toolId: string): void => {
   if (!descriptor) return;
 
   activeTool?.deactivate();
+  textEditor.close();
   let tool = tools.get(toolId);
   if (!tool) {
     tool = descriptor.create(host);
@@ -128,6 +131,51 @@ const selectTool = (toolId: string): void => {
 };
 
 const canvasEl = $id<HTMLDivElement>('jxgbox');
+
+// --- GĐ11: editor chữ nổi trên canvas ---
+// World → px trong #jxgbox (bb = [xmin, ymax, xmax, ymin]).
+const worldToCanvasPx = (wx: number, wy: number): { x: number; y: number } => {
+  const bb = board.jxgBoard.getBoundingBox();
+  const w = canvasEl.clientWidth || 1;
+  const h = canvasEl.clientHeight || 1;
+  const spanX = bb[2] - bb[0] || 1;
+  const spanY = bb[1] - bb[3] || 1;
+  return { x: ((wx - bb[0]) / spanX) * w, y: ((bb[1] - wy) / spanY) * h };
+};
+
+const textEditor = new TextEditorUI(
+  canvasEl.parentElement ?? document.body,
+  ({ x, y }) => worldToCanvasPx(x, y),
+  () => factory.globalFontScale,
+);
+host.textEditor = textEditor;
+
+/** Mở editor để SỬA một phần tử text có sẵn (double-click / property panel). */
+const openTextEdit = (el: JXG.Text): void => {
+  const managed = factory.findManaged(el);
+  if (!managed) return;
+  const fontSizeBase = Math.round(factory.readFontSize(el) / factory.globalFontScale);
+  textEditor.openEdit(
+    el,
+    { content: String(managed.record.params.content ?? ''), fontSizeBase },
+    { x: el.X(), y: el.Y() },
+    {
+      onCommit: ({ content, fontSizePx }) => {
+        factory.updateTextContent(el, content);
+        // Đổi cỡ chữ kèm theo (nếu có): style.fontSize lưu px HIỆU LỰC.
+        const effective = Math.round(fontSizePx * factory.globalFontScale);
+        if (factory.readFontSize(el) !== effective) {
+          factory.setStyle(el, { fontSize: effective });
+        }
+        host.setStatus('Đã sửa văn bản');
+      },
+      onDelete: () => {
+        factory.remove(el);
+        host.setStatus('Đã xóa văn bản');
+      },
+    },
+  );
+};
 
 // --- GĐ7: pan bằng kéo chuột ---
 // Tool Chọn + kéo vùng trống = pan (giống GeoGebra); chuột giữa = pan ở mọi
@@ -164,6 +212,15 @@ canvasEl.addEventListener('pointerdown', (e) => {
     return;
   }
   if (e.button !== 0) return;
+  // GĐ11: tool Chọn bấm vào CHỮ → chọn phần tử (pick hình học không thấy text).
+  if (activeToolId === 'pointer') {
+    const textHit = picker.pickTextAt(e);
+    if (textHit) {
+      if (e.shiftKey) selection.toggle(textHit);
+      else if (!selection.isSelected(textHit)) selection.set([textHit]);
+      return; // không pan, không bỏ chọn khi bấm đúng chữ
+    }
+  }
   const pos = board.pointerWorldPosition(e);
   const target = picker.pick(pos);
   const hitEmpty =
@@ -222,7 +279,16 @@ canvasEl.addEventListener('pointermove', (e) => {
   });
 });
 
-canvasEl.addEventListener('dblclick', () => {
+canvasEl.addEventListener('dblclick', (e) => {
+  // GĐ11: double-click vào CHỮ ở tool Chọn → sửa nội dung; còn lại về tool.
+  if (activeToolId === 'pointer') {
+    const hitText = picker.pickTextAt(e);
+    if (hitText) {
+      selection.set([hitText]);
+      openTextEdit(hitText);
+      return;
+    }
+  }
   activeTool?.onDoubleClick();
 });
 
@@ -232,7 +298,7 @@ new ObjectListUI($id<HTMLDivElement>('objectListPanel'), factory, (el) => {
   if (activeToolId === 'pointer') selection.set([el]);
 });
 
-new PropertyPanelUI($id<HTMLDivElement>('propertyPanel'), factory, selection);
+new PropertyPanelUI($id<HTMLDivElement>('propertyPanel'), factory, selection, openTextEdit);
 
 // --- GĐ3: undo/redo (replay-rebuild) ---
 const describeOp = (op?: HistoryOp): string => {
@@ -253,6 +319,8 @@ const describeOp = (op?: HistoryOp): string => {
       return 'đổi kiểu hiển thị';
     case 'rename':
       return `đổi tên ${op.from} → ${op.to}`;
+    case 'content':
+      return 'sửa nội dung chữ';
   }
 };
 

@@ -55,6 +55,8 @@ export type HistoryOp =
   | { type: 'move'; uid: string; from: Vec2; to: Vec2 }
   | { type: 'style'; uid: string; style: StylePatch }
   | { type: 'rename'; uid: string; from: string; to: string }
+  /** GĐ11: sửa nội dung text — replay mutate params.content + setText. */
+  | { type: 'content'; uid: string; from: string; to: string }
   /** Nhiều op của MỘT hành động người dùng (vd xóa cascade) — undo/redo trọn đơn vị. */
   | { type: 'batch'; ops: HistoryOp[] };
 

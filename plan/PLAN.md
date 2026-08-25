@@ -4,7 +4,7 @@
 >
 > Legend: ⬜ chưa làm · 🔨 đang làm · ✅ xong · ⏸ tạm dừng
 >
-> **Tiến độ tổng:** GĐ0–GĐ4 ✅ → GĐ5 ✅ → GĐ6 ✅ → **GĐ7 🔨 ĐANG TRIỂN KHAI** (2026-08-24) → **GĐ8 ✅ Mẫu hình có sẵn** (2026-08-24)
+> **Tiến độ tổng:** GĐ0–GĐ4 ✅ → GĐ5 ✅ → GĐ6 ✅ → GĐ7 ✅ → GĐ8 ✅ → GĐ9 ✅ → GĐ10 ✅ → **GĐ11 ✅ Hoàn tất** (2026-08-25)
 
 ## 1. Mục tiêu
 
@@ -206,6 +206,34 @@ Ghi chú kỹ thuật GĐ8 (chi tiết + 2 bug thật trong `planGD8.md`):
   đúng chuột, điểm đứng yên, không đụng pan/selection); regression 9/9 e2e cũ + tikz +
   perf-check --assert pass; vitest 104; tsc/eslint/build sạch
 
+### GĐ10 — Tô màu đa giác ✅
+- Plan chi tiết: **`planGD10.md`**
+- Hàng *Màu tô* + *Độ mờ tô* trong property panel cho đa giác; tô lúc đang 0% tự nâng 25%;
+  multi-select tô đồng loạt; undo/redo từng lần; lưu cùng `.json`; TikZ export `\definecolor` +
+  `fill=gdcN` theme-safe; golden `17-da-giac-to-mau` × 2 mode; e2e `e2e-fill.mjs`.
+- **Tiến độ:** B0–B5 ✅ toàn bộ
+- **Nghiệm thu:** đạt — e2e-fill pass; regression 10/10 e2e + tikz + perf --assert; vitest 113;
+  tsc/eslint/build sạch; committed `5c502fa`.
+
+### GĐ11 — Chỉnh sửa văn bản trên canvas (text tool nâng cấp) ✅
+- Plan chi tiết: **`planGD11.md`** (5 quyết định chốt: overlay inline · popup gợi ý ·
+  5 preset cỡ chữ · double-click sửa · op `content` + 9 ký hiệu THCS)
+- `text-symbols.ts`: 5 preset T/S/N/L/XL + bảng 9 ký hiệu (° ∠ △ ∽ ⊥ ∥ ⌒ ≅ ⊙) +
+  snippet trigger (tg→△, goc→∠, vg→⊥…).
+- `text-editor.ts`: overlay absolute trên canvas — input + chip cỡ + bảng ký hiệu +
+  popup gợi ý prefix-match; Enter/Esc/click-ngoài commit.
+- `factory.ts`: `createText` nhận `fontSizePx`; `updateTextContent`; `FONT_SIZE_MAX` 36→72.
+- `types.ts` + `history.ts`: op mới `{type:'content', uid, from, to}`; undo/redo nội dung.
+- `main.ts` + `picker.ts`: double-click tool Chọn mở editor; `pickTextAt` hit-test.
+- `property-panel.ts`: nút "Sửa nội dung…" + 5 chip cỡ thay stepper cũ.
+- `tikz/names.ts` + `macro.ts` + `coordinate.ts`: `latexMathSymbols` map Unicode → LaTeX
+  macro (`$^\circ$`, `$\angle$`, …) áp cho text node cả 2 mode.
+- Golden `18-text-ky-hieu` × 2 mode; unit `text-symbols.test.ts` + `tikz-utils.test.ts`
+  mở rộng; E2E `e2e-text.mjs`: tạo/sửa/undo/redo + snippet Tab + save/load + TikZ.
+- **Tiến độ:** B0–B5 ✅ toàn bộ
+- **Nghiệm thu:** đạt — e2e-text pass; regression 14/14 e2e + tikz + perf --assert;
+  vitest 113+; tsc/eslint/build sạch; 23 file modified + 7 file mới.
+
 ### GĐ6 — Icon SVG kiểu GeoGebra + Zoom bằng scroll chuột ✅
 - Plan chi tiết: **`planGD6.md`** (2 tính năng chốt với user: icon hình vẽ + scroll-zoom)
 - **(1) Icon**: bộ SVG inline 24×24 tự vẽ kiểu GeoGebra cho đủ 19 tool + 19 elType
@@ -287,3 +315,5 @@ Ghi chú kỹ thuật GĐ6 (chi tiết + 3 bug thật trong `planGD6.md`):
 | 2026-08-24 | Chốt plan GĐ9 (`planGD9.md`) với user: chỉ canvas · hệ số nhân A−/A+ header · persist `fontScale` vào file · kéo tạm nhãn điểm · không vào undo history | Spike source JSXGraph: label default `fixed:true` trong options.label; `initMoveObject` yêu cầu isDraggable+!fixed; `setInteractivity` quét cả label con nên tool vẽ tự khóa nhãn |
 | 2026-08-24 | **GĐ9-B1→B4 xong**: `factory.ts` BASE fonts + FONT_SCALE_PRESETS/MIN/MAX + `fontScale` field + `pointAttrs()` động + `setGlobalFontScale` (rewrite+bake style.fontSize) + `applyFontScaleDefault` + `readFontSize` public (property-panel delegate); `project-io` serialize/parse fontScale (omit-khi-1, clamp [0.5..3]); load order scale→restore→setInteractivity; header cụm A−/%/A+; `board.ts` ignoreLabels:false; POINT_ATTRS.label fixed:false; `picker.pickLabelAt` bbox DOM; pan-guard trong pointerdown | **Bug thật #1**: bật ignoreLabels thôi chưa kéo được nhãn — nhãn tạo sau khởi động vẫn fixed:true vì setInteractivity chỉ chạy khi đổi tool → fix POINT_ATTRS.label.fixed=false. Load file giờ đồng bộ setInteractivity theo tool hiện hành |
 | 2026-08-24 | **GĐ9-B5 xong — GĐ9 HOÀN TẤT**: e2e-gd9 PASS (scale mọi chữ + chữ mới nhân scale + save/load + backward-compat file cũ + sàn 75% + kéo nhãn Δ≈(42,−30)px đúng chuột, điểm gốc đứng 1e-9, bb đứng, selection giữ, gap nhãn–điểm bất biến qua zoom); unit IO +5 (vitest 104); regression 10/10 e2e + tikz + perf-check --assert @150 (pick p95 0.30ms) | Bug thật #2: kỳ vọng e2e 13×1.5=20 sai — rescale từng bước 16×1.2=19.2→19 (drift ±1 do rounding tích lũy, chấp nhận). README cập nhật tính năng mới |
+| 2026-08-25 | **GĐ10 xong** — Tô màu đa giác: property panel thêm Màu tô + Độ mờ; factory `applyFillStyle`; TikZ `\definecolor` + `fill=gdcN` theme-safe; undo op `set`; save/load `fillStyle`; golden 17 × 2 mode; e2e-fill.mjs; vitest 113; committed `5c502fa` | Chốt cùng ngày GĐ11 |
+| 2026-08-25 | **GĐ11 xong** — Text tool nâng cấp: overlay inline editor (5 preset + symbol palette + snippet popup), double-click edit, op history `content`, `FONT_SIZE_MAX` 36→72, TikZ `latexMathSymbols`, golden 18-text-ky-hieu × 2 mode, e2e-text.mjs, unit text-symbols + tikz-utils mở rộng; 23 file modified + 7 file mới; vitest 113+; regression 14/14 e2e + tikz + perf --assert pass; README + PLAN.md cập nhật | Plan đầy đủ trong `planGD11.md` |

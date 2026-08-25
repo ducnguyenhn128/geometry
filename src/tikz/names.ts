@@ -10,6 +10,33 @@ export const escapeLatexText = (s: string): string => {
 };
 
 /**
+ * GĐ11: ký hiệu toán Unicode do tool Văn bản chèn → macro LaTeX tương ứng.
+ * pdflatex (T5 fontenc) không có glyph cho các ký tự này ở text mode — gọi SAU
+ * escapeLatexText (escape không đụng tới các ký tự Unicode này).
+ */
+const LATEX_MATH_SYMBOLS: readonly (readonly [string, string])[] = [
+  ['°', '$^\\circ$'],
+  ['∠', '$\\angle$'],
+  ['△', '$\\triangle$'],
+  ['∽', '$\\sim$'],
+  ['∼', '$\\sim$'],
+  ['⊥', '$\\perp$'],
+  ['∥', '$\\parallel$'],
+  ['⌒', '$\\frown$'],
+  ['≅', '$\\cong$'],
+  ['⊙', '$\\odot$'],
+];
+
+/** Thay mọi ký hiệu toán Unicode bằng macro LaTeX (nội dung node). */
+export const latexMathSymbols = (s: string): string => {
+  let out = s;
+  for (const [ch, tex] of LATEX_MATH_SYMBOLS) {
+    if (out.includes(ch)) out = out.split(ch).join(tex);
+  }
+  return out;
+};
+
+/**
  * Pool tên phụ cho các điểm helper exporter tự sinh (hướng phân giác, tiếp
  * điểm, tâm ngoại tiếp…) — bỏ qua mọi tên đã có trên hình để tránh đụng nhãn.
  */

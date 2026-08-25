@@ -2,6 +2,7 @@ import type JXG from 'jsxgraph';
 import { FONT_SIZE_MAX, FONT_SIZE_MIN } from '../engine/factory';
 import type { GeometryFactory } from '../engine/factory';
 import type { SelectionManager } from '../tools/pointer-tool';
+import { TEXT_SIZE_PRESETS, nearestPreset } from '../tools/text-symbols';
 import type { GeoElementType, ManagedElement } from '../engine/types';
 
 const POINT_LIKE: GeoElementType[] = ['point', 'glider', 'intersection', 'midpoint'];
@@ -41,6 +42,8 @@ export class PropertyPanelUI {
     container: HTMLElement,
     private readonly factory: GeometryFactory,
     private readonly selection: SelectionManager,
+    /** GĐ11: mở editor sửa nội dung chữ (main.ts cung cấp). */
+    private readonly onEditText?: (el: JXG.Text) => void,
   ) {
     const existing = container.querySelector('.property-panel');
     if (existing) existing.remove();
@@ -89,7 +92,13 @@ export class PropertyPanelUI {
     if (POINT_LIKE.includes(type)) this.appendRenameField(el);
     this.appendColorSwatches([el], type);
     this.appendVisibilityToggle([el]);
-    if (FONT_LIKE.includes(type)) this.appendFontSize([el]);
+    if (type === 'text') {
+      // GĐ11: text có nút sửa nội dung + chip 5 cỡ chữ preset (thay stepper).
+      if (this.onEditText) this.appendTextEditButton(el);
+      this.appendTextSizeChips([el]);
+    } else if (FONT_LIKE.includes(type)) {
+      this.appendFontSize([el]);
+    }
     if (CURVE_LIKE.includes(type)) {
       this.appendStrokeWidth([el]);
       this.appendDashStyle([el]);
@@ -249,6 +258,42 @@ export class PropertyPanelUI {
   /** GĐ9: đọc cỡ chữ hiệu lực — delegate factory (điểm qua nhãn con, còn lại trực tiếp). */
   private readFontSize(el: JXG.GeometryElement): number {
     return this.factory.readFontSize(el);
+  }
+
+  /** GĐ11: nút mở editor sửa nội dung text. */
+  private appendTextEditButton(el: JXG.GeometryElement): void {
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-secondary btn-sm';
+    btn.innerHTML = '<i class="fas fa-pen-to-square"></i> Sửa nội dung…';
+    btn.addEventListener('click', () => this.onEditText?.(el as JXG.Text));
+    this.appendRow('Nội dung', [btn]);
+  }
+
+  /**
+   * GĐ11: 5 chip cỡ chữ preset cho TEXT (px gốc × hệ số tổng thể khi áp).
+   * Chip active = preset gần px gốc hiện tại nhất (effective / fontScale).
+   */
+  private appendTextSizeChips(els: JXG.GeometryElement[]): void {
+    const scale = this.factory.globalFontScale;
+    const currentPreset = nearestPreset(Math.round(this.readFontSize(els[0]) / scale));
+
+    const row = document.createElement('div');
+    row.className = 'btn-row';
+    for (const preset of TEXT_SIZE_PRESETS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn btn-sm btn-secondary';
+      b.classList.toggle('active', preset.id === currentPreset.id);
+      b.textContent = preset.shortLabel;
+      b.title = `${preset.label} (${preset.px}px)`;
+      b.addEventListener('click', () => {
+        const effective = Math.round(preset.px * this.factory.globalFontScale);
+        for (const el of els) this.factory.setStyle(el, { fontSize: effective });
+        this.render();
+      });
+      row.appendChild(b);
+    }
+    this.appendRow('Cỡ chữ', [row]);
   }
 
   private appendFontSize(els: JXG.GeometryElement[]): void {

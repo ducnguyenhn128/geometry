@@ -78,6 +78,25 @@ describe('parseProjectFile', () => {
       fillOpacity: 0.25,
     });
   });
+
+  it('GĐ11: round-trip giữ nội dung + fontSize của text chứa ký hiệu toán', () => {
+    const text: CreationRecord = {
+      uid: 't1',
+      elType: 'text',
+      jxgType: 'text',
+      parentIds: [],
+      params: {
+        x: -2,
+        y: -2,
+        content: '△ABC ∽ △DEF, ∠B = 45°',
+        style: { fontSize: 34 },
+      },
+    };
+    const json = JSON.stringify(serializeProject([text]));
+    const loaded = parseProjectFile(json).records;
+    expect(loaded[0].params.content).toBe('△ABC ∽ △DEF, ∠B = 45°');
+    expect(loaded[0].params.style).toEqual({ fontSize: 34 });
+  });
 });
 
 describe('fontScale (GĐ9)', () => {
