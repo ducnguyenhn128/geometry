@@ -21,7 +21,7 @@ const run = async () => {
   await page.waitForSelector('#jxgbox svg');
   await page.waitForTimeout(300);
 
-  // ── 1. Toolbar: đủ 19 nút, mỗi nút chứa SVG, không còn glyph Font Awesome
+  // ── 1. Toolbar: đủ nút (GĐ12 thêm Bút vẽ → 20), mỗi nút chứa SVG, không còn glyph Font Awesome
   const tools = await page.evaluate(() =>
     [...document.querySelectorAll('#toolGroup .tool-btn')].map((b) => ({
       tool: b.dataset.tool,
@@ -31,7 +31,7 @@ const run = async () => {
     })),
   );
   console.log(`[icons] ${tools.length} tool-btn, SVG: ${tools.filter((t) => t.hasSvg).length}, FA còn lại: ${tools.filter((t) => t.hasFa).length}`);
-  ok(tools.length === 19, `kỳ vọng 19 tool-btn, nhận ${tools.length}`);
+  ok(tools.length === 20, `kỳ vọng 20 tool-btn, nhận ${tools.length}`);
   ok(tools.every((t) => t.hasSvg), 'có tool-btn thiếu icon SVG');
   ok(tools.every((t) => !t.hasFa), 'vẫn còn <i class="fas"> trong toolbar');
 

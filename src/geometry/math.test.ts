@@ -6,9 +6,44 @@ import {
   distPointToSegment,
   intersectPrimitives,
   isCollinear,
+  simplifyPolyline,
 } from './math';
 
 const v = (x: number, y: number) => ({ x, y });
+
+describe('simplifyPolyline — GĐ12 nét vẽ tự do', () => {
+  it('ít hơn 3 điểm → giữ nguyên', () => {
+    expect(simplifyPolyline([])).toEqual([]);
+    expect(simplifyPolyline([v(0, 0)])).toEqual([v(0, 0)]);
+    const two = [v(0, 0), v(1, 1)];
+    expect(simplifyPolyline(two)).toEqual(two);
+  });
+
+  it('đoạn thẳng nhiều điểm thẳng hàng → còn 2 mút', () => {
+    const pts = [v(0, 0), v(0.25, 0.25), v(0.5, 0.5), v(0.75, 0.75), v(1, 1)];
+    expect(simplifyPolyline(pts)).toEqual([v(0, 0), v(1, 1)]);
+  });
+
+  it('đỉnh nhọn lệch lớn hơn epsilon → được giữ lại', () => {
+    const pts = [
+      v(0, 0),
+      v(0.25, 0.01),
+      v(0.5, 0.5),
+      v(0.75, -0.01),
+      v(1, 0),
+    ];
+    const out = simplifyPolyline(pts);
+    // Mút luôn giữ; đỉnh nhọn lệch 0.5 >> eps phải sống sót.
+    expect(out).toContainEqual(v(0, 0));
+    expect(out).toContainEqual(v(1, 0));
+    expect(out).toContainEqual(v(0.5, 0.5));
+  });
+
+  it('epsilon lớn → dẹp hết về 2 mút dù có rung nhẹ', () => {
+    const pts = [v(0, 0), v(0.3, 0.005), v(0.6, -0.004), v(1, 0)];
+    expect(simplifyPolyline(pts, 0.02)).toEqual([v(0, 0), v(1, 0)]);
+  });
+});
 
 describe('distPointToSegment', () => {
   it('trong thân đoạn', () => {

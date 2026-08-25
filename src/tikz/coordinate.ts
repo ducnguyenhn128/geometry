@@ -306,6 +306,8 @@ const emitTangentCoord = (ctx: Ctx, rec: CreationRecord): void => {
 
 /** Phát mã pure-TikZ cho MỘT record. */
 export const emitCoordinateRecord = (ctx: Ctx, rec: CreationRecord): void => {
+  // GĐ12: nét vẽ tự do — bỏ qua ở cả hai mode TikZ (chốt thiết kế).
+  if (rec.elType === 'stroke') return;
   blockComment(ctx, rec);
   switch (rec.elType) {
     case 'point':

@@ -186,6 +186,14 @@ const ICON_FALLBACK = wrap(
     `<path d="M12 5 L20 19 H4 Z" stroke="${INPUT}" stroke-width="1.6"/>`,
 );
 
+// GĐ12: bút vẽ tự do — nét lượn màu xanh (kết quả) + ngòi bút nghiêng xám
+const ICON_PEN = wrap(
+  `<path d="M3.5 17 C6 13 7.5 19.5 10 15.5 C12 12.2 13.2 17 15.8 12.4" ` +
+    `stroke="${RESULT}" stroke-width="2"/>` +
+    `<path d="M16.6 4.6 L20.9 8.9 L14.6 13 L12.5 10.9 Z" fill="${NEUTRAL}"/>` +
+    `<path d="M12.5 10.9 L11.5 14 L14.6 13 Z" fill="${INPUT}"/>`,
+);
+
 /** Icon cho mỗi tool trong registry — key khớp ToolDescriptor.id. */
 export const TOOL_ICONS: Record<string, string> = {
   pointer: ICON_POINTER,
@@ -199,6 +207,7 @@ export const TOOL_ICONS: Record<string, string> = {
   polygon: ICON_POLYGON,
   angle: ICON_ANGLE,
   text: ICON_TEXT,
+  pen: ICON_PEN,
   intersect: ICON_INTERSECT,
   midpoint: ICON_MIDPOINT,
   perpbisector: ICON_PERP_BISECTOR,
@@ -230,6 +239,7 @@ export const ELTYPE_ICONS: Record<GeoElementType, string> = {
   tangent: ICON_TANGENT,
   measurement: ICON_MEASUREMENT,
   tickmark: ICON_TICKMARK,
+  stroke: ICON_PEN,
 };
 
 export function toolIconSvg(toolId: string): string {

@@ -373,3 +373,24 @@ describe('GĐ10 tô màu đa giác — fillColor luôn xuất kể cả hex them
     expect(code).not.toContain('[color=');
   });
 });
+
+describe('GĐ12 nét vẽ tự do — TikZ bỏ qua elType stroke ở cả hai mode', () => {
+  const strokeRec = rec('stroke', [], {
+    pts: [0, 0, 1.5, 2.25, 3, 1],
+  });
+
+  it('macro mode: có stroke = không stroke (byte-identical)', () => {
+    const { points, resolver } = triangle();
+    const without = exportTikZ(points.map((p) => p.rec), resolver);
+    const withStroke = exportTikZ([...points.map((p) => p.rec), strokeRec], resolver);
+    expect(withStroke).toBe(without);
+  });
+
+  it('coordinate mode: có stroke = không stroke (byte-identical)', () => {
+    const { A, B, points, resolver } = triangle();
+    const base = [...points.map((p) => p.rec), rec('segment', [A.uid, B.uid])];
+    expect(
+      exportTikZ([...base, strokeRec], resolver, { mode: 'coordinate', standalone: false }),
+    ).toBe(exportTikZ(base, resolver, { mode: 'coordinate', standalone: false }));
+  });
+});

@@ -128,6 +128,22 @@ export class PreviewPool {
     this.moveGhosts(all);
   }
 
+  /**
+   * GĐ12: nét vẽ tự do đang kéo — dựng lại curve ghost mỗi lần gọi (cùng
+   * pattern showPolygon); nét <2 điểm thì không vẽ gì.
+   */
+  showFreehand(pts: readonly Vec2[]): void {
+    if (pts.length < 2) return;
+    this.removeShape('freehand');
+    this.ensureShape('freehand', () =>
+      this.factory.jxgBoard.create(
+        'curve',
+        [pts.map((p) => p.x), pts.map((p) => p.y)],
+        PREVIEW_STYLE,
+      ),
+    );
+  }
+
   clear(): void {
     for (const el of this.shapes.values()) {
       this.factory.jxgBoard.removeObject(el);

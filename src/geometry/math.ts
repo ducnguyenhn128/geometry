@@ -180,6 +180,32 @@ const filterByCurve = (pts: Vec2[], prim: Primitive): Vec2[] =>
 export const isCollinear = (a: Vec2, b: Vec2, c: Vec2, eps = 1e-7): boolean =>
   Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) < eps;
 
+/**
+ * GĐ12: đơn giản hóa polyline bằng Ramer–Douglas–Peucker — luôn giữ điểm
+ * đầu/cuối, đệ quy bỏ các điểm lệch ≤ epsilon khỏi đoạn nối hai mốc.
+ * Dùng cho nét vẽ tự do: ít điểm hơn nhưng vẫn giữ hình dáng nét tay.
+ */
+export const simplifyPolyline = (pts: readonly Vec2[], eps = 0.02): Vec2[] => {
+  if (pts.length <= 2) return [...pts];
+  const first = pts[0];
+  const last = pts[pts.length - 1];
+  let maxDist = -1;
+  let index = 0;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const d = distPointToSegment(pts[i], first, last);
+    if (d > maxDist) {
+      maxDist = d;
+      index = i;
+    }
+  }
+  if (maxDist > eps) {
+    const left = simplifyPolyline(pts.slice(0, index + 1), eps);
+    const right = simplifyPolyline(pts.slice(index), eps);
+    return [...left.slice(0, -1), ...right];
+  }
+  return [first, last];
+};
+
 export const circumcircleOf = (
   a: Vec2,
   b: Vec2,

@@ -129,6 +129,8 @@ const emitTextOrMeasurement = (ctx: Ctx, rec: CreationRecord): void => {
 
 /** Phát mã macro cho MỘT record (records đã đảm bảo cha đứng trước con). */
 export const emitMacroRecord = (ctx: Ctx, rec: CreationRecord): void => {
+  // GĐ12: nét vẽ tự do không có intent tkz-euclide tương ứng → bỏ qua hoàn toàn.
+  if (rec.elType === 'stroke') return;
   blockComment(ctx, rec);
   switch (rec.elType) {
     case 'point':

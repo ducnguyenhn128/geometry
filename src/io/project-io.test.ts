@@ -79,6 +79,20 @@ describe('parseProjectFile', () => {
     });
   });
 
+  it('GĐ12: record stroke (elType mới, tự chứa pts) round-trip nguyên vẹn', () => {
+    const stroke: CreationRecord = {
+      uid: 's1',
+      elType: 'stroke',
+      jxgType: 'stroke',
+      parentIds: [],
+      params: { pts: [0, 0, 1.5, 2.25, 3, 1] },
+    };
+    const json = JSON.stringify(serializeProject([stroke]));
+    const loaded = parseProjectFile(json).records;
+    expect(loaded).toHaveLength(1);
+    expect(loaded[0]).toEqual(stroke);
+  });
+
   it('GĐ11: round-trip giữ nội dung + fontSize của text chứa ký hiệu toán', () => {
     const text: CreationRecord = {
       uid: 't1',

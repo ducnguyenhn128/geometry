@@ -205,6 +205,17 @@ const endCanvasPan = (): void => {
 window.addEventListener('pointerup', endCanvasPan);
 window.addEventListener('pointercancel', endCanvasPan);
 
+// GĐ12: tool cần biết nhả chuột (pen chốt nét tự do) — nghe trên WINDOW để
+// rê ra ngoài canvas rồi nhả vẫn đúng; pos=null khi bị ngắt bất thường.
+window.addEventListener('pointerup', (e) => {
+  if (!board.isPanning && e.button === 0 && activeTool) {
+    activeTool.onRelease(board.pointerWorldPosition(e));
+  }
+});
+window.addEventListener('pointercancel', () => {
+  if (!board.isPanning) activeTool?.onRelease(null);
+});
+
 canvasEl.addEventListener('pointerdown', (e) => {
   if (!activeTool) return;
   if (e.button === 1) {

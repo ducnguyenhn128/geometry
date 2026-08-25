@@ -6,6 +6,7 @@ import {
   TextTool,
 } from './drawing/composite-tools';
 import { LineTool, RayTool, SegmentTool } from './drawing/two-point-tools';
+import { PenTool } from './drawing/pen-tool';
 import { PointerTool } from './pointer-tool';
 import { IntersectTool } from './construct/intersect-tool';
 import { MidpointTool, PerpBisectorTool } from './construct/point-pair-tools';
@@ -98,6 +99,13 @@ export const TOOL_DESCRIPTORS: ToolDescriptor[] = [
     title: 'Văn bản',
     shortcut: 't',
     create: (h) => new TextTool(h),
+  },
+  {
+    id: 'pen',
+    icon: 'fa-pen',
+    title: 'Bút vẽ tự do',
+    shortcut: 'w',
+    create: (h) => new PenTool(h),
   },
   {
     id: 'intersect',

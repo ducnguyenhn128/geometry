@@ -1,4 +1,5 @@
 import type JXG from 'jsxgraph';
+import type { Vec2 } from '../geometry/math';
 import type { GeoBoard } from '../engine/board';
 import type { GeometryFactory } from '../engine/factory';
 import type { SmartPicker, PickTarget } from './picker';
@@ -60,6 +61,12 @@ export abstract class BaseTool {
   onPress(_target: PickTarget, _modifiers: PressModifiers): void {}
 
   onMove(_target: PickTarget): void {}
+
+  /**
+   * GĐ12: nhả chuột sau khi kéo (pen chốt nét tự do). `pos` = tọa độ thế giới
+   * lúc nhả; `null` = thao tác bị ngắt giữa chừng (pointercancel / mất capture).
+   */
+  onRelease(_pos: Vec2 | null): void {}
 
   onDoubleClick(): void {}
 

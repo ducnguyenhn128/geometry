@@ -23,6 +23,8 @@ export const GEO_ELEMENT_TYPES = [
   'tangent',
   'measurement',
   'tickmark',
+  // GĐ12 nét vẽ tự do
+  'stroke',
 ] as const;
 
 export type GeoElementType = (typeof GEO_ELEMENT_TYPES)[number];
@@ -91,4 +93,5 @@ export const TYPE_LABELS_VI: Record<GeoElementType, string> = {
   tangent: 'Tiếp tuyến',
   measurement: 'Số đo',
   tickmark: 'Dấu bằng',
+  stroke: 'Nét vẽ',
 };

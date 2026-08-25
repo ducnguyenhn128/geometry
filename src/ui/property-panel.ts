@@ -17,6 +17,7 @@ const CURVE_LIKE: GeoElementType[] = [
   'parallel',
   'bisector',
   'tangent',
+  'stroke',
 ];
 const FILL_LIKE: GeoElementType[] = ['polygon', 'circle', 'angle'];
 /** Đối tượng có chữ trên canvas — hỗ trợ đổi cỡ chữ (GĐ7). */

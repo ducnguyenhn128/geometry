@@ -899,6 +899,34 @@ export class GeometryFactory {
     return this.manage(el, 'tickmark', 'curve', [segment.id], { count }, opts?.reuse) as JXG.Curve;
   }
 
+  /**
+   * GĐ12: nét vẽ tự do — curve tĩnh đi qua danh sách điểm đã lấy mẫu.
+   * Record tự chứa (`parentIds: []`, `params.pts` mảng phẳng x0,y0,x1,y1,…)
+   * nên replay/load không phụ thuộc phần tử nào khác. Nét quá ngắn (<2 điểm
+   * khác nhau) không tạo — caller lọc trước.
+   */
+  createStroke(pts: readonly Vec2[], opts?: CreateOpts): JXG.Curve {
+    const el = this.createEl<JXG.Curve>(
+      'curve',
+      [pts.map((p) => p.x), pts.map((p) => p.y)],
+      this.attrs(opts, {
+        ...CURVE_ATTRS,
+        name: '',
+        withLabel: false,
+        highlight: false,
+        fixed: !this.interactive,
+      }),
+    );
+    return this.manage(
+      el,
+      'stroke',
+      'stroke',
+      [],
+      { pts: pts.map((p) => [p.x, p.y]).flat() },
+      opts?.reuse,
+    ) as JXG.Curve;
+  }
+
   createGhostPoint(x: number, y: number): JXG.Point {
     const el = this.jxgBoard.create('point', [x, y], {
       name: '',
@@ -1056,6 +1084,16 @@ export class GeometryFactory {
       case 'tickmark': {
         const count = typeof p.count === 'number' ? p.count : 1;
         return this.createTickMark(line(0), (count === 2 || count === 3 ? count : 1) as 1 | 2 | 3, o);
+      }
+      case 'stroke': {
+        const flat = Array.isArray(p.pts) ? (p.pts as unknown[]) : [];
+        const pts: Vec2[] = [];
+        for (let i = 0; i + 1 < flat.length; i += 2) {
+          const x = Number(flat[i]);
+          const y = Number(flat[i + 1]);
+          if (Number.isFinite(x) && Number.isFinite(y)) pts.push({ x, y });
+        }
+        return this.createStroke(pts, o);
       }
       default:
         throw new Error(`Không biết dựng lại elType ${record.elType}`);
