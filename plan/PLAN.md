@@ -234,6 +234,19 @@ Ghi chú kỹ thuật GĐ8 (chi tiết + 2 bug thật trong `planGD8.md`):
 - **Nghiệm thu:** đạt — e2e-text pass; regression 14/14 e2e + tikz + perf --assert;
   vitest 113+; tsc/eslint/build sạch; 23 file modified + 7 file mới.
 
+### GĐ13 — Văn bản nhiều dòng + bỏ text khỏi TikZ ✅
+- Plan chi tiết: **`planGD13.md`** (2 quyết định chốt: editor Enter=xuống dòng/
+  Ctrl+Enter=chốt · bỏ hẳn văn bản tự do khỏi export TikZ cả 2 mode).
+- `text-multiline.ts` (mới): render `\n` bằng tspan trong CÙNG MỘT JXG.Text —
+  dy tương đối 1.25em + dx bù −width dòng trước (canvas measureText); n=1 giữ
+  render mặc định ⇒ file cũ bất biến; sync tại 5 điểm mutation của factory.
+- `text-editor.ts`: input → textarea auto-grow; payload `normalizeMultiline`
+  (CRLF→LF, trim khối, giữ dòng trống giữa).
+- TikZ: xóa nhánh `\node` text + `latexMathSymbols`; skip trước blockComment.
+- Unit `text-multiline.test.ts`; exporter/io test cập nhật; golden 14+18 regen;
+  E2E `e2e-text.mjs` thêm mục đa dòng + đảo assert TikZ.
+- **Nghiệm thu:** đạt — vitest 139; 9/9 e2e + perf --assert; lint/build sạch.
+
 ### GĐ6 — Icon SVG kiểu GeoGebra + Zoom bằng scroll chuột ✅
 - Plan chi tiết: **`planGD6.md`** (2 tính năng chốt với user: icon hình vẽ + scroll-zoom)
 - **(1) Icon**: bộ SVG inline 24×24 tự vẽ kiểu GeoGebra cho đủ 19 tool + 19 elType

@@ -1,4 +1,5 @@
 import type JXG from 'jsxgraph';
+import { normalizeMultiline } from '../engine/text-multiline';
 import {
   DEFAULT_TEXT_SIZE_ID,
   SNIPPET_MIN_TOKEN,
@@ -12,6 +13,7 @@ import type { TextSnippet, TextSizePreset } from '../tools/text-symbols';
 
 /** Dữ liệu trả về khi người dùng xác nhận editor. */
 export interface TextCommitPayload {
+  /** Đã chuẩn hóa: LF, trim hai đầu khối, có thể chứa `\n`. */
   content: string;
   /** px GỐC theo preset — factory tự nhân hệ số tổng thể. */
   fontSizePx: number;
@@ -26,13 +28,14 @@ export interface TextEditorActions {
 
 /**
  * GĐ11: editor chữ nổi tại chỗ trên canvas kiểu GeoGebra — ô nhập + 5 chip cỡ
- * chữ + palette ký hiệu + popup gợi ý gõ tắt (Tab để chèn). Enter=commit,
- * Esc=hủy, bấm ngoài=commit (nếu đang mở và bấm vào vùng canvas thì chặn luôn
+ * chữ + palette ký hiệu + popup gợi ý gõ tắt (Tab để chèn).
+ * GĐ13 đa dòng: textarea — Enter xuống dòng, Ctrl/Cmd+Enter chốt,
+ * Esc hủy, bấm ngoài chốt (nếu đang mở và bấm vào vùng canvas thì chặn luôn
  * event để không mở editor mới ngay tại đó).
  */
 export class TextEditorUI {
   private readonly root: HTMLDivElement;
-  private readonly input: HTMLInputElement;
+  private readonly input: HTMLTextAreaElement;
   private readonly suggestBox: HTMLDivElement;
   private readonly sizesRow: HTMLDivElement;
   private readonly hint: HTMLDivElement;
@@ -55,10 +58,11 @@ export class TextEditorUI {
 
     const row = document.createElement('div');
     row.className = 'text-editor-input-row';
-    this.input = document.createElement('input');
-    this.input.type = 'text';
+    this.input = document.createElement('textarea');
     this.input.className = 'text-editor-input';
-    this.input.placeholder = 'Nhập chữ… (tg→△, dd→∽, vg→⊥, ss→∥)';
+    this.input.rows = 2;
+    this.input.placeholder =
+      'Nhập chữ… (tg→△, dd→∽, vg→⊥, ss→∥) · Enter xuống dòng';
     this.input.spellcheck = false;
     row.appendChild(this.input);
 
@@ -89,7 +93,8 @@ export class TextEditorUI {
 
     this.hint = document.createElement('div');
     this.hint.className = 'text-editor-hint';
-    this.hint.textContent = 'Enter chèn · Tab nhận gợi ý · Esc hủy';
+    this.hint.textContent =
+      'Ctrl+Enter chốt · Tab nhận gợi ý · Enter xuống dòng · Esc hủy';
 
     this.root.append(row, this.suggestBox, tools, this.hint);
     container.appendChild(this.root);
@@ -145,6 +150,7 @@ export class TextEditorUI {
     this.refreshSizeChips();
     this.hideSuggestions();
     this.root.hidden = false;
+    this.autoGrow();
     this.place();
     // rAF: focus() gọi trong pointerdown sẽ bị default-action của mousedown
     // (đặt focus về body) ghi đè — đợi xử lý mặc định xong rồi mới focus.
@@ -152,6 +158,13 @@ export class TextEditorUI {
       this.input.focus();
       this.input.select();
     });
+  }
+
+  /** GĐ13: textarea cao theo nội dung (đến trần max-height trong CSS). */
+  private autoGrow(): void {
+    const el = this.input;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
   }
 
   /** Đặt vị trí theo tọa độ canvas px, kẹp trong khung sau khi đo kích thước. */
@@ -196,7 +209,11 @@ export class TextEditorUI {
   }
 
   private bindEvents(): void {
-    this.input.addEventListener('input', () => this.updateSuggestions());
+    this.input.addEventListener('input', () => {
+      this.autoGrow();
+      this.place();
+      this.updateSuggestions();
+    });
     this.input.addEventListener('keydown', (e) => this.onInputKeyDown(e));
 
     // Bấm ra ngoài = commit. Bấm vào canvas thì chặn luôn event để không
@@ -220,7 +237,9 @@ export class TextEditorUI {
   }
 
   private onInputKeyDown(e: KeyboardEvent): void {
-    if (e.key === 'Enter') {
+    // GĐ13: Enter (không phím phụ) = xuống dòng mặc định của textarea;
+    // Ctrl/Cmd/Alt+Enter mới chốt.
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.altKey)) {
       e.preventDefault();
       this.commit();
       return;
@@ -306,6 +325,7 @@ export class TextEditorUI {
     const caret = start + snippet.symbol.length;
     this.input.setSelectionRange(caret, caret);
     this.hideSuggestions();
+    this.autoGrow();
     this.input.focus();
   }
 
@@ -314,7 +334,8 @@ export class TextEditorUI {
     this.suggestBox.innerHTML = '';
     this.suggestItems = [];
     this.suggestIndex = 0;
-    this.hint.textContent = 'Enter chèn · Tab nhận gợi ý · Esc hủy';
+    this.hint.textContent =
+      'Ctrl+Enter chốt · Tab nhận gợi ý · Enter xuống dòng · Esc hủy';
   }
 
   /** Palette ký hiệu: chèn ký tự tại vị trí con trỏ trong ô nhập. */
@@ -325,13 +346,14 @@ export class TextEditorUI {
     this.input.value = v.slice(0, start) + char + v.slice(end);
     const caret = start + char.length;
     this.input.setSelectionRange(caret, caret);
+    this.autoGrow();
     this.input.focus();
   }
 
   // --- Commit ---
 
   private payload(): TextCommitPayload | null {
-    const content = this.input.value.trim();
+    const content = normalizeMultiline(this.input.value);
     if (!content) return null;
     return { content, fontSizePx: this.activeSize.px };
   }

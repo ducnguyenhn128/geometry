@@ -1,8 +1,7 @@
 import type { CreationRecord } from '../engine/types';
 import { arcRangeOf, circumcircleOf, type Vec2 } from '../geometry/math';
 import { formatNumber } from '../utils/math';
-import { fmtTikZNumber, labelPosWord } from './format';
-import { escapeLatexText, latexMathSymbols } from './names';
+import { labelPosWord } from './format';
 import {
   blockComment,
   isVisible,
@@ -110,8 +109,8 @@ const angleValueDeg = (s: Vec2, v: Vec2, e: Vec2): number => {
   return (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI;
 };
 
-/** text thường → \node; measurement length/angle → \tkzLabelSegment/\tkzLabelAngle. */
-const emitTextOrMeasurement = (ctx: Ctx, rec: CreationRecord): void => {
+/** measurement length/angle → \tkzLabelSegment/\tkzLabelAngle. GĐ13: text tự do không xuất. */
+const emitMeasurement = (ctx: Ctx, rec: CreationRecord): void => {
   const kind = rec.params.kind as string | undefined;
   if (kind === 'length') {
     if (!ctx.opts.measurements || !isVisible(rec)) return;
@@ -134,19 +133,13 @@ const emitTextOrMeasurement = (ctx: Ctx, rec: CreationRecord): void => {
     );
     return;
   }
-  // Văn bản tự do — vị trí nằm trong params.x/y (move luôn đồng bộ params)
-  if (!isVisible(rec)) return;
-  const s = ctx.opts.scale > 0 ? ctx.opts.scale : 1;
-  const x = Number(rec.params.x ?? 0) * s;
-  const y = Number(rec.params.y ?? 0) * s;
-  const content = latexMathSymbols(escapeLatexText(String(rec.params.content ?? '')));
-  ctx.drawLines.push(`\\node[anchor=west] at (${fmtTikZNumber(x)},${fmtTikZNumber(y)}) {${content}};`);
 };
 
 /** Phát mã macro cho MỘT record (records đã đảm bảo cha đứng trước con). */
 export const emitMacroRecord = (ctx: Ctx, rec: CreationRecord): void => {
   // GĐ12: nét vẽ tự do không có intent tkz-euclide tương ứng → bỏ qua hoàn toàn.
-  if (rec.elType === 'stroke') return;
+  // GĐ13: văn bản tự do cũng không xuất TikZ (chỉ có trên canvas/save file).
+  if (rec.elType === 'stroke' || rec.elType === 'text') return;
   blockComment(ctx, rec);
   switch (rec.elType) {
     case 'point':
@@ -215,9 +208,8 @@ export const emitMacroRecord = (ctx: Ctx, rec: CreationRecord): void => {
       ctx.drawLines.push(`\\tkzMarkAngle[size=.5${extra}](${s},${v},${e})`);
       break;
     }
-    case 'text':
     case 'measurement':
-      emitTextOrMeasurement(ctx, rec);
+      emitMeasurement(ctx, rec);
       break;
     case 'tickmark': {
       if (!ctx.opts.measurements || !isVisible(rec)) break;

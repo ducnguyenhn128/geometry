@@ -1,7 +1,6 @@
 import type { CreationRecord } from '../engine/types';
 import { arcRangeOf, circumcircleOf, type Vec2 } from '../geometry/math';
 import { fmtTikZNumber, labelPosWord } from './format';
-import { escapeLatexText, latexMathSymbols } from './names';
 import {
   blockComment,
   emitPointDef,
@@ -282,7 +281,8 @@ const emitAngleMarkCoord = (ctx: Ctx, rec: CreationRecord): void => {
   );
 };
 
-const emitTextOrMeasurementCoord = (ctx: Ctx, rec: CreationRecord): void => {
+/** measurement length/angle → node số đo. GĐ13: text tự do không xuất. */
+const emitMeasurementCoord = (ctx: Ctx, rec: CreationRecord): void => {
   const kind = rec.params.kind as string | undefined;
   const colorOpt = (() => {
     const color = styleColorName(ctx, styleOf(rec).strokeColor);
@@ -323,12 +323,6 @@ const emitTextOrMeasurementCoord = (ctx: Ctx, rec: CreationRecord): void => {
     );
     return;
   }
-  if (!isVisible(rec)) return;
-  const sc = scaleFactor(ctx);
-  const x = Number(rec.params.x ?? 0) * sc;
-  const y = Number(rec.params.y ?? 0) * sc;
-  const content = latexMathSymbols(escapeLatexText(String(rec.params.content ?? '')));
-  ctx.drawLines.push(`\\node${colorOpt}[anchor=west] at (${fmtTikZNumber(x)},${fmtTikZNumber(y)}) {${content}};`);
 };
 
 const emitTickCoord = (ctx: Ctx, rec: CreationRecord): void => {
@@ -375,7 +369,8 @@ const emitTangentCoord = (ctx: Ctx, rec: CreationRecord): void => {
 /** Phát mã pure-TikZ cho MỘT record. */
 export const emitCoordinateRecord = (ctx: Ctx, rec: CreationRecord): void => {
   // GĐ12: nét vẽ tự do — bỏ qua ở cả hai mode TikZ (chốt thiết kế).
-  if (rec.elType === 'stroke') return;
+  // GĐ13: văn bản tự do cũng không xuất TikZ (chỉ có trên canvas/save file).
+  if (rec.elType === 'stroke' || rec.elType === 'text') return;
   blockComment(ctx, rec);
   switch (rec.elType) {
     case 'point':
@@ -433,9 +428,8 @@ export const emitCoordinateRecord = (ctx: Ctx, rec: CreationRecord): void => {
     case 'angle':
       emitAngleMarkCoord(ctx, rec);
       break;
-    case 'text':
     case 'measurement':
-      emitTextOrMeasurementCoord(ctx, rec);
+      emitMeasurementCoord(ctx, rec);
       break;
     case 'tickmark':
       emitTickCoord(ctx, rec);

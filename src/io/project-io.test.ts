@@ -111,6 +111,22 @@ describe('parseProjectFile', () => {
     expect(loaded[0].params.content).toBe('△ABC ∽ △DEF, ∠B = 45°');
     expect(loaded[0].params.style).toEqual({ fontSize: 34 });
   });
+
+  it('GĐ13: round-trip giữ text nhiều dòng (\\n trong content)', () => {
+    const text: CreationRecord = {
+      uid: 't2',
+      elType: 'text',
+      jxgType: 'text',
+      parentIds: [],
+      params: { x: 1, y: 3, content: 'Cho tam giác ABC\nvuông tại A\n\ncạnh huyền BC', style: { fontSize: 26 } },
+    };
+    const json = JSON.stringify(serializeProject([text]));
+    expect(json).toContain('Cho tam giác ABC\\nvuông tại A\\n\\ncạnh huyền BC');
+    const loaded = parseProjectFile(json).records;
+    expect(loaded[0].params.content).toBe(
+      'Cho tam giác ABC\nvuông tại A\n\ncạnh huyền BC',
+    );
+  });
 });
 
 describe('fontScale (GĐ9)', () => {

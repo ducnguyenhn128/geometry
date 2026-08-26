@@ -624,8 +624,13 @@ body {
   border-radius: 6px;
   padding: 5px 8px;
   font-size: 14px; /* JS ghi đè theo preset × fontScale */
+  line-height: 1.3;
   color: var(--text-primary);
   background: var(--bg-secondary);
+  /* GĐ13 đa dòng: JS auto-grow theo scrollHeight, trần 180px rồi cuộn. */
+  resize: none;
+  max-height: 180px;
+  overflow-y: auto;
 }
 
 .text-editor-suggest {

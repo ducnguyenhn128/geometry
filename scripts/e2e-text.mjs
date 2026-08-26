@@ -65,9 +65,9 @@ const run = async () => {
   // Preview font-size của ô nhập = px gốc × hệ số tổng thể (mặc định 100% → 60px)
   const previewFont = await editorInput.evaluate((el) => Number.parseFloat(el.style.fontSize));
   ok(previewFont === 60, `Preview cỡ chữ phải 60px, nhận ${previewFont}`);
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Control+Enter');
   await page.waitForTimeout(250);
-  ok(!(await editorBox.isVisible()), 'Enter phải commit và đóng editor');
+  ok(!(await editorBox.isVisible()), 'Ctrl+Enter phải commit và đóng editor');
 
   const textRec = await page.evaluate(() => {
     const f = window.__geoDraw.factory;
@@ -100,6 +100,34 @@ const run = async () => {
   ok(!(await editorBox.isVisible()), 'Editor phải đóng sau click-ngoài-commit');
   console.log('Click ngoài commit chữ thứ hai OK');
 
+  // --- 4b. GĐ13: Enter = xuống dòng, Ctrl+Enter = chốt → text 2 dòng có tspan ---
+  await page.locator('#jxgbox').click({ position: { x: 250, y: 380 } });
+  await page.waitForTimeout(120);
+  await editorInput.fill('Cho tam giác ABC');
+  await page.keyboard.press('Enter'); // xuống dòng trong textarea, KHÔNG commit
+  await page.waitForTimeout(80);
+  await editorInput.type('vuông tại A');
+  await page.keyboard.press('Control+Enter');
+  await page.waitForTimeout(200);
+  const multi = await page.evaluate(() => {
+    const f = window.__geoDraw.factory;
+    const m = f.getAllManaged().find((x) => x.record.elType === 'text'
+      && String(x.record.params.content).includes('\n'));
+    return { uid: m?.uid ?? null, content: m?.record.params.content ?? null };
+  });
+  ok(multi.content === 'Cho tam giác ABC\nvuông tại A', `Text 2 dòng sai: ${JSON.stringify(multi.content)}`);
+  ok(!(await editorBox.isVisible()), 'Enter thường không được đóng editor');
+  const tspanInfo = await page.evaluate(() => {
+    const tspans = document.querySelectorAll('#jxgbox svg tspan[data-gd-line]');
+    const single = document.querySelectorAll(
+      `#jxgbox svg text:not(:has(tspan[data-gd-line]))`,
+    );
+    return { multiCount: tspans.length, singleCount: single.length };
+  });
+  ok(tspanInfo.multiCount >= 2, `Text nhiều dòng phải render ≥2 tspan, có ${tspanInfo.multiCount}`);
+  ok(tspanInfo.singleCount >= 2, 'Text 1 dòng phải giữ render mặc định (không tspan)');
+  console.log('GĐ13: Enter xuống dòng + Ctrl+Enter chốt + tspan đa dòng OK');
+
   // --- 5. Double-click vào CHỮ (tool Chọn) → sửa nội dung; op content + undo/redo ---
   await page.locator('#toolGroup .tool-btn[title*="Chọn / Di chuyển"]').first().click();
   await page.waitForTimeout(150);
@@ -131,7 +159,7 @@ const run = async () => {
     'Editor sửa phải prefill nội dung cũ',
   );
   await editorInput.fill('△ABC ∽ △A′B′C′');
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Control+Enter');
   await page.waitForTimeout(200);
 
   let after = await page.evaluate(() => {
@@ -191,7 +219,7 @@ const run = async () => {
     () =>
       window.__geoDraw.factory.getAllManaged().filter((m) => m.record.elType === 'text').length,
   );
-  ok(countAfterEsc === 2, `Esc phải hủy không tạo, vẫn còn ${countAfterEsc} chữ`);
+  ok(countAfterEsc === 3, `Esc phải hủy không tạo, vẫn còn ${countAfterEsc} chữ`);
   console.log('Esc hủy editor OK');
 
   // --- 8. Save/load .json giữ nội dung ký hiệu + fontSize ---
@@ -212,21 +240,29 @@ const run = async () => {
       .filter((m) => m.record.elType === 'text')
       .map((m) => ({ content: m.record.params.content })),
   );
-  ok(loadedTexts.length === 2, `Load file mất chữ: ${loadedTexts.length}`);
+  ok(loadedTexts.length === 3, `Load file mất chữ: ${loadedTexts.length}`);
   ok(
     loadedTexts.some((t) => t.content === '△ABC ∽ △A′B′C′'),
     `Load file sai nội dung: ${JSON.stringify(loadedTexts)}`,
   );
-  console.log('Save/load .json giữ ký hiệu + fontSize OK');
+  ok(
+    loadedTexts.some((t) => t.content === 'Cho tam giác ABC\nvuông tại A'),
+    'Load file mất \\n của text nhiều dòng',
+  );
+  const tspansAfterLoad = await page.evaluate(
+    () => document.querySelectorAll('#jxgbox svg tspan[data-gd-line]').length,
+  );
+  ok(tspansAfterLoad >= 2, 'Load file mất tspan đa dòng trên canvas');
+  console.log('Save/load .json giữ ký hiệu + fontSize + text nhiều dòng OK');
 
-  // --- 9. TikZ export map ký hiệu sang macro LaTeX (cả 2 mode) ---
+  // --- 9. GĐ13: TikZ KHÔNG xuất văn bản tự do (cả 2 mode) ---
   for (const mode of ['macro', 'coordinate']) {
     const tikz = await page.evaluate((m) => window.__geoDraw.exportTikZ({ mode: m }), mode);
-    ok(tikz.includes('$\\triangle$'), `${mode}: thiếu $\\triangle$`);
-    ok(tikz.includes('$\\sim$'), `${mode}: thiếu $\\sim$`);
-    ok(!tikz.match(/[\u25B3\u22A5\u2225\u00B0\u223D]/), `${mode}: còn sót ký tự Unicode toán`);
+    ok(!tikz.includes('\\triangle'), `${mode}: vẫn còn text △ trong TikZ`);
+    ok(!tikz.includes('anchor=west'), `${mode}: vẫn còn node văn bản tự do`);
+    ok(!tikz.includes('Cho tam giác'), `${mode}: nội dung text lộ ra TikZ`);
   }
-  console.log('TikZ macro+coordinate map ký hiệu → LaTeX OK');
+  console.log('GĐ13: TikZ bỏ qua văn bản tự do ở cả 2 mode OK');
 
   await page.screenshot({ path: 'docs/e2e-text.png' });
   await browser.close();
@@ -236,7 +272,7 @@ const run = async () => {
     for (const e of [...new Set(errors)]) console.error(' -', e);
     process.exit(1);
   }
-  console.log('\nE2E TEXT PASSED — editor inline, gõ tắt Tab, palette, 5 cỡ chữ, sửa/undo, save/load, TikZ');
+  console.log('\nE2E TEXT PASSED — editor inline, gõ tắt Tab, palette, 5 cỡ chữ, sửa/undo, save/load, đa dòng, TikZ không chữ');
 };
 
 run().catch((e) => {

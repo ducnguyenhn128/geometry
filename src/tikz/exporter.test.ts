@@ -286,11 +286,25 @@ describe('exportTikZ — macro mode', () => {
     expect(off).not.toContain('\\tkzMarkSegments');
   });
 
-  it('văn bản tự do escape ký tự LaTeX', () => {
+  it('GĐ13: văn bản tự do KHÔNG xuất ra TikZ (số đo vẫn xuất)', () => {
     const { A, points, resolver } = triangle();
-    const tx = rec('text', [], { x: -2, y: -2, content: 'Diện tích a_b = 50%' }, undefined, 'text');
-    const code = exportTikZ([...points.map((p) => p.rec), A.rec, tx], resolver);
-    expect(code).toContain('\\node[anchor=west] at (-2,-2) {Diện tích a\\_b = 50\\%};');
+    const seg = rec('segment', [A.uid, points[1].uid]);
+    const mLen = rec('measurement', [seg.uid], { kind: 'length' }, undefined, 'text');
+    const tx = rec(
+      'text',
+      [],
+      { x: -2, y: -2, content: 'Diện tích a_b = 50%\ndòng hai' },
+      undefined,
+      'text',
+    );
+    for (const mode of ['macro', 'coordinate'] as const) {
+      const code = exportTikZ([...points.map((p) => p.rec), A.rec, seg, mLen, tx], resolver, {
+        mode,
+      });
+      expect(code).not.toContain('Diện tích');
+      expect(code).not.toContain('dòng hai');
+      expect(code).not.toContain('anchor=west');
+    }
   });
 
   it('điểm ẩn: không DrawPoints nhưng vẫn định nghĩa nếu bị tham chiếu', () => {

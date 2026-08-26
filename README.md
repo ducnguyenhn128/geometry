@@ -8,11 +8,13 @@ Kèm preview biên dịch ngay trong app (chế độ tọa độ).
 
 - **Vẽ**: điểm, đoạn thẳng, đường thẳng, tia, đường tròn (tâm–điểm / qua 3 điểm),
   cung qua 3 điểm, đa giác, góc, văn bản.
-- **Chỉnh sửa văn bản ngay trên canvas (GĐ11)**: tool Văn bản mở overlay inline
-  kiểu GeoGebra — 5 mức cỡ chữ (T/S/N/L/XL), popup gợi ý khi gõ tắt (tg→△,
-  goc→∠, vg→⊥…), bảng 9 ký hiệu toán THCS (° ∠ △ ∽ ⊥ ∥ ⌒ ≅ ⊙); double-click
-  tool Chọn sửa chữ đã viết; undo/redo nội dung (`op content`); TikZ export tự động
-  map ký hiệu Unicode → macro LaTeX.
+- **Chỉnh sửa văn bản ngay trên canvas (GĐ11 + GĐ13)**: tool Văn bản mở overlay
+  inline kiểu GeoGebra — 5 mức cỡ chữ (T/S/N/L/XL), popup gợi ý khi gõ tắt (tg→△,
+  goc→∠, vg→⊥…), bảng 9 ký hiệu toán THCS (° ∠ △ ∽ ⊥ ∥ ⌒ ≅ ⊙); **nhiều dòng**:
+  Enter xuống dòng, Ctrl+Enter chốt, tự căn tâm khối tại điểm neo; double-click
+  tool Chọn sửa chữ đã viết; undo/redo nội dung (`op content`).
+- **TikZ không xuất văn bản tự do (GĐ13)**: chữ chỉ sống trên canvas + dự án
+  `.json`; số đo độ dài/góc vẫn xuất như cũ.
 - **Tô màu đa giác (GĐ10)**: hàng *Màu tô* trong panel thuộc tính đổ màu toàn bộ
   diện tích tam giác/đa giác (kèm *Độ mờ tô*); tô lúc đang 0% tự nâng lên 25% để thấy
   màu; multi-select tô đồng loạt; undo/redo từng lần tô; lưu cùng dự án `.json`;
@@ -64,7 +66,7 @@ node scripts/e2e-history.mjs                                      # undo/redo + 
 node scripts/e2e-undo-matrix.mjs                                  # ma trận 19 elType × undo từng bước
 node scripts/e2e-tikz.mjs                                         # panel TikZ + preview TikZJax
 node scripts/e2e-fill.mjs                                         # tô màu đa giác + undo/save/TikZ fill
-node scripts/e2e-text.mjs                                         # tool Văn bản GĐ11: tạo/sửa ký hiệu + undo + TikZ
+node scripts/e2e-text.mjs                                         # tool Văn bản GĐ11+13: đa dòng, sửa ký hiệu, undo + TikZ không chữ
 node scripts/e2e-responsive.mjs                                   # layout 375px & desktop
 node scripts/e2e-bugbash.mjs                                      # nhánh suy biến + edge cases
 node scripts/perf-check.mjs --objects=150 --assert                # benchmark pick/drag/load/undo

@@ -9,6 +9,7 @@ import type {
   HistoryOp,
   ManagedElement,
 } from './types';
+import { syncMultilineText } from './text-multiline';
 import { formatNumber } from '../utils/math';
 
 /** elType lấy tên từ NameRegistry khi tạo — phải trả tên lại khi xóa. */
@@ -480,7 +481,17 @@ export class GeometryFactory {
         display: 'internal',
       }),
     );
-    return this.manage(el, 'text', 'text', [], { x, y, content }, opts?.reuse) as JXG.Text;
+    const managed = this.manage(
+      el,
+      'text',
+      'text',
+      [],
+      { x, y, content },
+      opts?.reuse,
+    ) as JXG.Text;
+    // GĐ13: nội dung nhiều dòng → dựng tspan (1 dòng = no-op).
+    syncMultilineText(managed, content);
+    return managed;
   }
 
   /**
@@ -493,6 +504,7 @@ export class GeometryFactory {
     const prev = String(entry.record.params.content ?? '');
     if (prev === content) return;
     element.setText(content);
+    syncMultilineText(element, content);
     entry.record.params.content = content;
     this.jxgBoard.update();
     if (this.recording) {
@@ -690,6 +702,13 @@ export class GeometryFactory {
     this.applyStylePatch(element, style);
     const entry = this.managed.get(element.id);
     if (!entry) return;
+    // GĐ13: đổi cỡ chữ của text → đo lại độ rộng từng dòng cho tspan dx.
+    if (typeof style.fontSize === 'number' && entry.record.elType === 'text') {
+      syncMultilineText(
+        element as JXG.Text,
+        String(entry.record.params.content ?? ''),
+      );
+    }
     entry.record.params.style = {
       ...((entry.record.params.style as Record<string, unknown> | undefined) ?? {}),
       ...style,
@@ -795,6 +814,13 @@ export class GeometryFactory {
       ...((entry.record.params.style as Record<string, unknown> | undefined) ?? {}),
       fontSize: next,
     };
+    // GĐ13: cỡ chữ đổi → tspan cần đo lại độ rộng dòng (dx).
+    if (elType === 'text') {
+      syncMultilineText(
+        entry.element as JXG.Text,
+        String(entry.record.params.content ?? ''),
+      );
+    }
   }
 
   renameElement(element: JXG.GeometryElement, newName: string): boolean {
@@ -1156,6 +1182,7 @@ export class GeometryFactory {
         const entry = el ? this.managed.get(op.uid) : undefined;
         if (el && entry) {
           (el as JXG.Text).setText(op.to);
+          syncMultilineText(el as JXG.Text, op.to);
           entry.record.params.content = op.to;
         }
         break;

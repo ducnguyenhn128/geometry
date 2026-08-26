@@ -77,10 +77,8 @@ export const styleColorName = (
 export const blockComment = (ctx: Ctx, rec: CreationRecord): void => {
   if (!ctx.opts.comments) return;
   const label = TYPE_LABELS_VI[rec.elType];
-  const target =
-    rec.elType === 'text' || POINT_FAMILY.has(rec.elType)
-      ? ctx.defLines
-      : ctx.drawLines;
+  // GĐ13: text tự do bị skip trước blockComment nên chỉ điểm mới vào defLines.
+  const target = POINT_FAMILY.has(rec.elType) ? ctx.defLines : ctx.drawLines;
   target.push(`% --- ${label}${rec.name ? ` ${rec.name}` : ''}`);
 };
 
