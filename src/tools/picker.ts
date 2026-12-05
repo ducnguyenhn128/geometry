@@ -21,6 +21,29 @@ export interface PickTarget {
   object?: JXG.GeometryElement;
 }
 
+/**
+ * Đối tượng để CHỌN tại target: điểm → đối tượng → (gần chỗ 2 đường cắt nhau mà
+ * chưa có điểm) đường gần con trỏ hơn trong 2 đường đó. Trước đây vùng ~12px quanh
+ * mọi giao điểm "chết" với tool Chọn/menu chuột phải vì pick chỉ trả intersection.
+ */
+export const selectableOf = (target: PickTarget): JXG.GeometryElement | undefined => {
+  if (target.point) return target.point;
+  if (target.object) return target.object;
+  const hit = target.intersection;
+  if (!hit) return undefined;
+  return distanceTo(target.pos, hit.b) < distanceTo(target.pos, hit.a) ? hit.b : hit.a;
+};
+
+/** Khoảng cách con trỏ → đường (cung tròn không tra được primitive ở đây → coi như xa). */
+const distanceTo = (pos: Vec2, el: JXG.GeometryElement): number => {
+  if (el.elType === 'polygon') {
+    const sides = polygonBorderSegments(el as JXG.Polygon);
+    return Math.min(Infinity, ...sides.map((p) => distPointToPrimitive(pos, p)));
+  }
+  const prim = elementToPrimitive(el, () => undefined, () => undefined);
+  return prim ? distPointToPrimitive(pos, prim) : Infinity;
+};
+
 const POINT_EL_TYPES = ['point', 'glider', 'intersection', 'midpoint'];
 const CURVE_EL_TYPES = [
   'segment',
@@ -213,8 +236,12 @@ export class SmartPicker {
       for (let j = i + 1; j < candidates.length; j++) {
         const ca = candidates[i];
         const cb = candidates[j];
-        if (ca.el === cb.el || this.shareParents(ca.el, cb.el)) continue;
+        if (ca.el === cb.el) continue;
+        // Chỉ bỏ giao điểm TRÙNG điểm cha chung (đã là điểm có sẵn). Trước đây bỏ
+        // cả cặp → mất giao điểm thứ 2, vd đường thẳng qua A cắt (O) đi qua A.
+        const shared = this.sharedParentPoints(ca.el, cb.el);
         for (const pt of intersectPrimitives(ca.prim, cb.prim)) {
+          if (shared.some((q) => Math.hypot(q.x - pt.x, q.y - pt.y) < 1e-6)) continue;
           const d = Math.hypot(pt.x - pos.x, pt.y - pos.y);
           if (d <= tol && (!best || d < best.dist)) {
             best = { kind: 'intersection', value: { a: ca.el, b: cb.el, pos: pt }, dist: d };
@@ -254,12 +281,19 @@ export class SmartPicker {
     }
   }
 
-  private shareParents(a: JXG.GeometryElement, b: JXG.GeometryElement): boolean {
+  /** Vị trí các ĐIỂM cha chung của 2 đối tượng. */
+  private sharedParentPoints(a: JXG.GeometryElement, b: JXG.GeometryElement): Vec2[] {
     const parentsOf = (el: JXG.GeometryElement): string[] => {
       const m = this.managedMap.get(el.id);
       return m ? m.record.parentIds : [];
     };
     const pa = new Set(parentsOf(a));
-    return parentsOf(b).some((id) => pa.has(id));
+    const out: Vec2[] = [];
+    for (const id of parentsOf(b)) {
+      if (!pa.has(id)) continue;
+      const el = this.jxgObjects.get(id);
+      if (el && POINT_EL_TYPES.includes(el.elType ?? '')) out.push(pointPosition(el as JXG.Point));
+    }
+    return out;
   }
 }

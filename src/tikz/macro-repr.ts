@@ -98,14 +98,22 @@ export const linePairOf = (ctx: Ctx, uid: string): [string, string] => {
         const circleRec = mustRec(ctx, rec.parentIds[0]);
         const { center, bound } = circleReprOf(ctx, circleRec);
         const e = pointName(ctx, rec.parentIds[1]);
-        const h1 = ctx.helpers.take();
-        const h2 = ctx.helpers.take();
-        ctx.defLines.push(
-          `\\tkzDefLine[tangent from=${e}](${center},${bound})`,
-          `\\tkzGetPoints{${h1}}{${h2}}`,
-        );
+        // 2 tiếp tuyến cùng (đường tròn, điểm) dùng chung MỘT lần dựng tiếp điểm.
+        const sharedKey = `tangent-from:${rec.parentIds[0]}:${rec.parentIds[1]}`;
+        let contacts = ctx.lineRepr.get(sharedKey);
+        if (!contacts) {
+          contacts = [ctx.helpers.take(), ctx.helpers.take()];
+          ctx.defLines.push(
+            `\\tkzDefLine[tangent from=${e}](${center},${bound})`,
+            `\\tkzGetPoints{${contacts[0]}}{${contacts[1]}}`,
+          );
+          ctx.lineRepr.set(sharedKey, contacts);
+        }
+        const [h1, h2] = contacts;
         const idx = Number(rec.params.index ?? 0);
-        pair = [e, idx === 1 ? h2 : h1];
+        // Đối chiếu tkz-euclide 5.13c: điểm THỨ HAI của tangent from = index 0
+        // của JSXGraph (xem tangentContactForIndex ở coordinate.ts).
+        pair = [e, idx === 1 ? h1 : h2];
       } else {
         // Điểm TRÊN vòng → tiếp tuyến tại điểm.
         const circleRec = mustRec(ctx, rec.parentIds[0]);

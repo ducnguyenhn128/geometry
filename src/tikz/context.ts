@@ -159,7 +159,12 @@ export const wrapOutput = (opts: ExportOptions, ctx: Ctx): string => {
           '\\usepackage[T5]{fontenc}',
           '\\usepackage{tkz-euclide}',
         ]
-      : ['\\documentclass[border=5mm]{standalone}', '\\usepackage[T5]{fontenc}'];
+      : [
+          '\\documentclass[border=5mm]{standalone}',
+          '\\usepackage[T5]{fontenc}',
+          // Thiếu dòng này thì pdflatex báo "Environment tikzpicture undefined".
+          '\\usepackage{tikz}',
+        ];
   return [...preamble, '\\begin{document}', picture, '\\end{document}'].join('\n');
 };
 

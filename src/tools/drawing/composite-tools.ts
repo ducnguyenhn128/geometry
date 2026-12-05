@@ -20,8 +20,12 @@ export class PolygonTool extends BaseTool {
 
   onPress(target: PickTarget): void {
     const p = acquirePoint(this.host, target);
-    const prev = this.pts[this.pts.length - 1];
-    if (prev === p) return;
+    // Click lại đỉnh đầu = khép đa giác (trước đây đỉnh bị lặp: Polygon(A,B,C,A)).
+    if (p === this.pts[0] && this.pts.length >= 3) {
+      this.finish();
+      return;
+    }
+    if (this.pts.includes(p)) return;
     this.pts.push(p);
     this.host.setStatus(this.currentHint);
   }

@@ -1,7 +1,7 @@
 import type JXG from 'jsxgraph';
 import { BaseTool } from './base-tool';
 import type { PressModifiers, ToolHost } from './base-tool';
-import type { PickTarget } from './picker';
+import { selectableOf, type PickTarget } from './picker';
 import { THEME } from '../engine/factory';
 
 interface SavedStyle {
@@ -155,7 +155,7 @@ export class PointerTool extends BaseTool {
   readonly shortcut = 'v';
 
   onPress(target: PickTarget, modifiers: PressModifiers): void {
-    const hit = target.point ?? target.object;
+    const hit = selectableOf(target);
     if (!hit) {
       if (!modifiers.shift) this.host.selection.clear();
       return;

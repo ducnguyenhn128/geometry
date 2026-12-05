@@ -6,6 +6,7 @@ import type { SmartPicker, PickTarget } from './picker';
 import type { PreviewPool } from './preview';
 import type { SelectionManager } from './pointer-tool';
 import type { TextEditorUI } from '../ui/text-editor';
+import { sideIfPolygon } from './construct/shared';
 
 export interface ToolHost {
   board: GeoBoard;
@@ -105,8 +106,7 @@ export const acquirePoint = (host: ToolHost, target: PickTarget): JXG.Point => {
 };
 
 /**
- * JSXGraph đánh chỉ mục các nghiệm intersection theo thứ tự nội bộ không
- * khớp với tính toán của ta → tạo k=0, kiểm tra vị trí, sai thì đổi sang k=1.
+ * Tạo giao điểm của a, b gần `desiredPos` nhất (chọn đúng nghiệm khi có 2).
  */
 export const createIntersectionNear = (
   host: ToolHost,
@@ -114,20 +114,25 @@ export const createIntersectionNear = (
   b: JXG.GeometryElement,
   desiredPos: { x: number; y: number },
 ): JXG.Point => {
-  const near = (p: JXG.Point): number =>
-    Math.hypot(p.X() - desiredPos.x, p.Y() - desiredPos.y);
+  // Giao với CẠNH đa giác → giao với đoạn thẳng thật của cạnh đó (JSXGraph
+  // không có giao đa giác chuẩn; TikZ cũng chỉ dựng được tkzInterLL/LC).
+  a = sideIfPolygon(host, a, desiredPos);
+  b = sideIfPolygon(host, b, desiredPos);
+  if (!hasAlternative(a, b)) return host.factory.createIntersection(a, b, 0);
 
-  const first = host.factory.createIntersection(a, b, 0);
-  if (near(first) < 0.5 || !hasAlternative(a, b)) return first;
-
-  const firstDist = near(first);
-  host.factory.remove(first);
-  const second = host.factory.createIntersection(a, b, 1);
-  if (firstDist <= near(second)) {
-    host.factory.remove(second);
-    return host.factory.createIntersection(a, b, 0);
-  }
-  return second;
+  // JSXGraph đánh chỉ mục 2 nghiệm theo thứ tự nội bộ → thăm dò cả 2 bằng điểm
+  // tạm ẨN, không qua factory (không ghi lịch sử undo), rồi tạo đúng 1 lần.
+  // (Cách cũ: tạo k=0, sai thì xóa + tạo k=1 với ngưỡng 0.5 đơn vị — vừa chọn
+  // nhầm khi 2 nghiệm gần nhau, vừa để lại bước undo thừa.)
+  const board = host.factory.jxgBoard;
+  const distOf = (k: number): number => {
+    const probe = board.create('intersection', [a, b, k], { visible: false, withLabel: false }) as JXG.Point;
+    const d = Math.hypot(probe.X() - desiredPos.x, probe.Y() - desiredPos.y);
+    board.removeObject(probe);
+    return Number.isFinite(d) ? d : Infinity;
+  };
+  const best = distOf(1) < distOf(0) ? 1 : 0;
+  return host.factory.createIntersection(a, b, best);
 };
 
 const hasAlternative = (a: JXG.GeometryElement, b: JXG.GeometryElement): boolean => {

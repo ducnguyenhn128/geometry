@@ -5,7 +5,7 @@ import { GeoBoard } from './engine/board';
 import { FONT_SCALE_PRESETS, GeometryFactory } from './engine/factory';
 import { HistoryManager } from './engine/history';
 import { NameRegistry } from './engine/naming';
-import { SmartPicker } from './tools/picker';
+import { SmartPicker, selectableOf } from './tools/picker';
 import type { PickTarget } from './tools/picker';
 import { PreviewPool } from './tools/preview';
 import type { BaseTool, ToolHost } from './tools/base-tool';
@@ -607,7 +607,7 @@ const contextMenu = new ContextMenuUI();
 canvasEl.addEventListener('contextmenu', (e) => {
   e.preventDefault();
   const target = picker.pick(board.pointerWorldPosition(e));
-  const hit = target.point ?? target.object;
+  const hit = selectableOf(target);
   if (hit && !selection.isSelected(hit)) selection.set([hit]);
   if (!hit) selection.clear();
   const sel = selection.elements;

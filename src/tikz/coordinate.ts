@@ -7,6 +7,7 @@ import {
   emitPointDef,
   isVisible,
   mustRec,
+  POINT_FAMILY,
   pointName,
   styleColorName,
   styleOf,
@@ -44,6 +45,17 @@ export const tangentContactPoints = (
   ];
 };
 
+/**
+ * Tiếp điểm của tiếp tuyến `tangentto` theo `params.index` — khớp JSXGraph.
+ * Đã đối chiếu số với JSXGraph và tkz-euclide 5.13c: index 0 của JSXGraph là
+ * nghiệm THỨ HAI của tangentContactPoints (= 	kzGetSecondPoint), index 1 là
+ * nghiệm thứ nhất. (Trước đây map ngược → giao điểm/đoạn nối tiếp điểm lệch nhánh.)
+ */
+export const tangentContactForIndex = (c: Vec2, r: number, e: Vec2, index: number): Vec2 => {
+  const [t1, t2] = tangentContactPoints(c, r, e);
+  return index === 1 ? t1 : t2;
+};
+
 const strokeOptsCoord = (ctx: Ctx, rec: CreationRecord): string => {
   const st = styleOf(rec);
   const parts: string[] = [];
@@ -62,11 +74,57 @@ const fillOptsCoord = (ctx: Ctx, rec: CreationRecord): string => {
 };
 
 /** Đường vô hạn qua p theo hướng đơn vị d, kéo dài k mỗi phía. */
-const infiniteLineDraw = (ctx: Ctx, opts: string, p: Vec2, d: Vec2): void => {
-  const k = 8;
+const infiniteLineDraw = (ctx: Ctx, opts: string, p: Vec2, dir: Vec2): void => {
+  // Trước đây kéo cố định ±8 quanh p → hình rộng (nhiều điểm) bị đường cụt,
+  // không đi qua hết các điểm của nó. Giờ phủ toàn bộ khung hình + lề.
+  const d = unit(dir);
+  const box = figureBounds(ctx, p);
+  const margin = 0.1 * Math.max(box.maxX - box.minX, box.maxY - box.minY) + 0.5;
+  let tMin = Infinity;
+  let tMax = -Infinity;
+  for (const cx of [box.minX, box.maxX]) {
+    for (const cy of [box.minY, box.maxY]) {
+      const t = (cx - p.x) * d.x + (cy - p.y) * d.y;
+      tMin = Math.min(tMin, t);
+      tMax = Math.max(tMax, t);
+    }
+  }
+  tMin -= margin;
+  tMax += margin;
   ctx.drawLines.push(
-    `\\draw${opts} (${fmtTikZNumber(p.x - d.x * k)},${fmtTikZNumber(p.y - d.y * k)}) -- (${fmtTikZNumber(p.x + d.x * k)},${fmtTikZNumber(p.y + d.y * k)});`,
+    `\\draw${opts} (${fmtTikZNumber(p.x + d.x * tMin)},${fmtTikZNumber(p.y + d.y * tMin)}) -- (${fmtTikZNumber(p.x + d.x * tMax)},${fmtTikZNumber(p.y + d.y * tMax)});`,
   );
+};
+
+/** Khung bao mọi điểm + đường tròn của hình (tọa độ đã scale), luôn chứa `seed`. */
+const figureBounds = (
+  ctx: Ctx,
+  seed: Vec2,
+): { minX: number; minY: number; maxX: number; maxY: number } => {
+  const box = { minX: seed.x, minY: seed.y, maxX: seed.x, maxY: seed.y };
+  const add = (x: number, y: number): void => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    box.minX = Math.min(box.minX, x);
+    box.minY = Math.min(box.minY, y);
+    box.maxX = Math.max(box.maxX, x);
+    box.maxY = Math.max(box.maxY, y);
+  };
+  for (const rec of ctx.byUid.values()) {
+    try {
+      if (POINT_FAMILY.has(rec.elType)) {
+        const q = ctx.resolve(rec.uid);
+        add(q.x, q.y);
+      } else if (rec.elType === 'circle') {
+        const c = centerOfCircleCoord(ctx, rec);
+        const r = radiusOfCircleCoord(ctx, rec);
+        add(c.x - r, c.y - r);
+        add(c.x + r, c.y + r);
+      }
+    } catch {
+      // bản ghi không giải được tọa độ — bỏ qua, không chặn xuất
+    }
+  }
+  return box;
 };
 
 const unit = (d: Vec2): Vec2 => {
@@ -106,9 +164,20 @@ const lineDirection = (ctx: Ctx, rec: CreationRecord): Vec2 => {
     case 'ray':
       return unit(sub(ctx, rec.parentIds[0], rec.parentIds[1]));
     case 'perpendicular': {
-      const base = mustRec(ctx, rec.parentIds[0]);
-      const d = unit(sub(ctx, base.parentIds[0], base.parentIds[1]));
+      // Đường gốc có thể là đường dựng (song song, tiếp tuyến…) — lấy hướng đệ quy,
+      // không giả định parentIds[0..1] là 2 điểm.
+      const d = unit(lineDirection(ctx, mustRec(ctx, rec.parentIds[0])));
       return unit({ x: -d.y, y: d.x });
+    }
+    case 'tangent': {
+      const circleRec = mustRec(ctx, rec.parentIds[0]);
+      const center = centerOfCircleCoord(ctx, circleRec);
+      let contact = ctx.resolve(rec.parentIds[1]);
+      if (rec.jxgType === 'tangentto') {
+        const r = radiusOfCircleCoord(ctx, circleRec);
+        contact = tangentContactForIndex(center, r, contact, Number(rec.params.index ?? 0));
+      }
+      return unit({ x: contact.y - center.y, y: -(contact.x - center.x) });
     }
     case 'parallel':
       return unit(lineDirection(ctx, mustRec(ctx, rec.parentIds[0])));
@@ -294,8 +363,7 @@ const emitTangentCoord = (ctx: Ctx, rec: CreationRecord): void => {
   const p = ctx.resolve(rec.parentIds[1]);
   if (rec.jxgType === 'tangentto') {
     const idx = Number(rec.params.index ?? 0);
-    const [t1v, t2v] = tangentContactPoints(center, r, p);
-    const contact = idx === 1 ? t2v : t1v;
+    const contact = tangentContactForIndex(center, r, p, idx);
     const d = unit({ x: contact.y - center.y, y: -(contact.x - center.x) });
     infiniteLineDraw(ctx, strokeOptsCoord(ctx, rec), contact, d);
   } else {

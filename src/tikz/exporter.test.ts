@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CreationRecord, GeoElementType } from '../engine/types';
+import { tangentContactForIndex } from './coordinate';
 import { exportTikZ } from './exporter';
 import { TikZExportError } from './types';
 
@@ -193,6 +194,12 @@ describe('exportTikZ — macro mode', () => {
     expect(draws.length).toBe(2);
     // hai nhánh phải dùng HAI helper khác nhau
     expect(draws[0]).not.toBe(draws[1]);
+    // chỉ dựng tiếp điểm MỘT lần cho cả 2 tiếp tuyến
+    expect(code.match(/tangent from=P/g)).toHaveLength(1);
+    // index 0 (JSXGraph) = điểm THỨ HAI của \tkzGetPoints (đối chiếu tkz 5.13c)
+    const [, first, second] = code.match(/\\tkzGetPoints\{(gdH\d+)\}\{(gdH\d+)\}/)!;
+    expect(draws[0]).toBe(`\\tkzDrawLine(P,${second})`);
+    expect(draws[1]).toBe(`\\tkzDrawLine(P,${first})`);
   });
 
   it('tiếp tuyến tại điểm trên vòng: tangent at + DrawLine', () => {
@@ -207,6 +214,23 @@ describe('exportTikZ — macro mode', () => {
     );
     expect(code).toContain('\\tkzDefLine[tangent at=G](O)');
     expect(code).toMatch(/\\tkzDrawLine\(G,gdH\d+\)/);
+  });
+
+  it('giao tiếp tuyến × chính đường tròn = tiếp điểm helper, không dùng InterLC', () => {
+    const { A, points } = triangle();
+    const O = freePoint('O', 0, 0);
+    const P = freePoint('P', 5, 1);
+    const circ = rec('circle', [O.uid, A.uid]);
+    const t0 = rec('tangent', [circ.uid, P.uid], { index: 0 }, undefined, 'tangentto');
+    const T = rec('intersection', [t0.uid, circ.uid], { index: 0 }, 'T');
+    const code = exportTikZ(
+      [...points.map((p) => p.rec), O.rec, P.rec, circ, t0, T],
+      resolverWith([...points, O, P], [{ rec: T, x: 0.5, y: 0.5 }]),
+    );
+    expect(code).not.toContain('tkzInterLC');
+    const line = code.match(/\\tkzDrawLine\(P,(gdH\d+)\)/);
+    expect(line).not.toBeNull();
+    expect(code).toContain(`\\coordinate (T) at (${line![1]});`);
   });
 
   it('ngoại tiếp: DefCircle[circum] + First=tâm Second=đỉnh', () => {
@@ -392,5 +416,56 @@ describe('GĐ12 nét vẽ tự do — TikZ bỏ qua elType stroke ở cả hai m
     expect(
       exportTikZ([...base, strokeRec], resolver, { mode: 'coordinate', standalone: false }),
     ).toBe(exportTikZ(base, resolver, { mode: 'coordinate', standalone: false }));
+  });
+});
+
+describe('exportTikZ — coordinate mode: đường vô hạn phủ hết hình', () => {
+  it('đường thẳng đi qua cả 2 điểm định nghĩa dù hình rộng (trước đây cụt ±8)', () => {
+    const D = freePoint('D', -20, 1);
+    const E = freePoint('E', 25, -3);
+    const line = rec('line', [D.uid, E.uid]);
+    const code = exportTikZ([D.rec, E.rec, line], resolverOf([D, E]), {
+      mode: 'coordinate',
+      standalone: false,
+    });
+    const m = code.match(/\\draw \((-?[\d.]+),(-?[\d.]+)\) -- \((-?[\d.]+),(-?[\d.]+)\);/);
+    expect(m).not.toBeNull();
+    const xs = [Number(m![1]), Number(m![3])].sort((a, b) => a - b);
+    expect(xs[0]).toBeLessThan(-20);
+    expect(xs[1]).toBeGreaterThan(25);
+  });
+
+  it('vuông góc với đường song song: hướng lấy đệ quy đúng', () => {
+    const A = freePoint('A', 0, 0);
+    const B = freePoint('B', 4, 0);
+    const C = freePoint('C', 1, 3);
+    const D = freePoint('D', 2, -2);
+    const ab = rec('line', [A.uid, B.uid]);
+    const par = rec('parallel', [ab.uid, C.uid]); // song song AB qua C (nằm ngang)
+    const perp = rec('perpendicular', [par.uid, D.uid]); // ⟂ đường ngang qua D → thẳng đứng x=2
+    const code = exportTikZ(
+      [A.rec, B.rec, C.rec, D.rec, ab, par, perp],
+      resolverOf([A, B, C, D]),
+      { mode: 'coordinate', standalone: false },
+    );
+    const draws = [...code.matchAll(/\\draw \((-?[\d.]+),(-?[\d.]+)\) -- \((-?[\d.]+),(-?[\d.]+)\);/g)];
+    const vertical = draws.find((d) => Number(d[1]) === 2 && Number(d[3]) === 2);
+    expect(vertical).toBeDefined();
+  });
+});
+
+describe('tangentContactForIndex — khớp thứ tự nghiệm của JSXGraph', () => {
+  it('số liệu đối chiếu thật: index 0 là tiếp điểm phía trên, index 1 trùng B', () => {
+    // Hình báo lỗi: (A qua B), C nằm trên tiếp tuyến tại B. JSXGraph cho
+    // index0 = (-1.8858, 6.7113), index1 = (-1.6437, -2.5236) ≈ B.
+    const c = { x: -3.9564, y: 2.0364 };
+    const r = Math.hypot(-1.6436 - c.x, -2.5236 - c.y);
+    const e = { x: 7.9635, y: 2.3489 };
+    const t0 = tangentContactForIndex(c, r, e, 0);
+    const t1 = tangentContactForIndex(c, r, e, 1);
+    expect(t0.x).toBeCloseTo(-1.8858, 3);
+    expect(t0.y).toBeCloseTo(6.7113, 3);
+    expect(t1.x).toBeCloseTo(-1.6437, 3);
+    expect(t1.y).toBeCloseTo(-2.5236, 3);
   });
 });

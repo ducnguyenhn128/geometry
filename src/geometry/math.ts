@@ -126,11 +126,18 @@ const intersectLinearCircle = (L: LinearPrim, C: { c: Vec2; r: number }): Vec2[]
   const a = L.dir.x * L.dir.x + L.dir.y * L.dir.y;
   const b = 2 * (fx * L.dir.x + fy * L.dir.y);
   const c = fx * fx + fy * fy - C.r * C.r;
-  const disc = b * b - 4 * a * c;
-  if (disc < 0 || a === 0) return [];
+  let disc = b * b - 4 * a * c;
+  if (a === 0) return [];
+  // Tiếp tuyến: nghiệm kép về lý thuyết nhưng sai số làm disc hơi âm
+  // → kẹp về 0 trong dung sai tương đối để giao tiếp tuyến × đường tròn vẫn có 1 điểm.
+  if (disc < 0) {
+    if (disc < -1e-9 * (b * b + Math.abs(4 * a * c))) return [];
+    disc = 0;
+  }
   const sqrtDisc = Math.sqrt(disc);
   const out: Vec2[] = [];
-  for (const t of [(-b - sqrtDisc) / (2 * a), (-b + sqrtDisc) / (2 * a)]) {
+  const roots = disc === 0 ? [-b / (2 * a)] : [(-b - sqrtDisc) / (2 * a), (-b + sqrtDisc) / (2 * a)];
+  for (const t of roots) {
     if (t >= L.tMin && t <= L.tMax) out.push({ x: L.p0.x + t * L.dir.x, y: L.p0.y + t * L.dir.y });
   }
   return out;
@@ -173,8 +180,11 @@ const curveOf = (p: Extract<Primitive, { kind: 'circle' | 'arc' }>): { c: Vec2; 
   r: p.r,
 });
 
-const filterByCurve = (pts: Vec2[], prim: Primitive): Vec2[] =>
-  pts.filter((pt) => pointOnPrimitive(pt, prim, 1e-7));
+// Dung sai tương đối theo bán kính — tiếp điểm (nghiệm kép đã kẹp) lệch vòng cỡ 1e-6·r.
+const filterByCurve = (pts: Vec2[], prim: Primitive): Vec2[] => {
+  const scale = prim.kind === 'circle' || prim.kind === 'arc' ? Math.max(1, prim.r) : 1;
+  return pts.filter((pt) => pointOnPrimitive(pt, prim, 1e-5 * scale));
+};
 
 /** true nếu 3 điểm thẳng hàng (diện tích tam giác ≈ 0). */
 export const isCollinear = (a: Vec2, b: Vec2, c: Vec2, eps = 1e-7): boolean =>

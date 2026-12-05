@@ -40,6 +40,22 @@ const emitIntersection = (ctx: Ctx, rec: CreationRecord): void => {
   const aCircle = CIRCLE.has(recA.jxgType);
   const bCircle = CIRCLE.has(recB.jxgType);
 
+  // Tiếp tuyến × chính đường tròn của nó = TIẾP ĐIỂM: dùng lại điểm tkz đã dựng
+  // (\tkzInterLC với nghiệm kép dễ vỡ trong TeX).
+  const tangentRec =
+    recA.elType === 'tangent' && recA.parentIds[0] === uidB
+      ? recA
+      : recB.elType === 'tangent' && recB.parentIds[0] === uidA
+        ? recB
+        : undefined;
+  if (tangentRec) {
+    const [p, h] = linePairOf(ctx, tangentRec.uid);
+    const contact = tangentRec.jxgType === 'tangentto' ? h : p;
+    ctx.defLines.push(`\\coordinate (${name}) at (${contact});`);
+    collectDot(ctx, rec, ctx.resolve(rec.uid));
+    return;
+  }
+
   if (aLinear && bLinear) {
     const [a1, a2] = linePairOf(ctx, uidA);
     const [b1, b2] = linePairOf(ctx, uidB);

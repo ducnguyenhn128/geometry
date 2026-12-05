@@ -1,7 +1,7 @@
 import type JXG from 'jsxgraph';
 import { BaseTool, acquirePoint } from '../base-tool';
 import type { PickTarget } from '../picker';
-import { lineLikeOf } from './shared';
+import { linePickOf, pickEndpoints } from './shared';
 
 /** Khuôn chung cho tool nhận đoạn thẳng, hoặc 2 điểm. */
 abstract class PointPairTool extends BaseTool {
@@ -13,9 +13,11 @@ abstract class PointPairTool extends BaseTool {
 
   onPress(target: PickTarget): void {
     if (this.stepIndex === 0) {
-      const seg = lineLikeOf(target);
-      if (seg) {
-        this.create(seg.point1, seg.point2);
+      // Đoạn/đường có sẵn hoặc CẠNH ĐA GIÁC → dùng luôn 2 đầu mút.
+      const pick = linePickOf(target, false);
+      if (pick) {
+        const [a, b] = pickEndpoints(pick);
+        this.create(a, b);
         this.reset();
         return;
       }

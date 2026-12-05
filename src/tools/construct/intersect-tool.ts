@@ -16,7 +16,16 @@ export class IntersectTool extends BaseTool {
   }
 
   onPress(target: PickTarget): void {
-    const obj = target.object;
+    // Click đúng chỗ 2 đường cắt nhau → picker trả "giao điểm tiềm năng" (không
+    // có target.object): trước đây tool bỏ qua, giờ tạo luôn giao điểm đó.
+    const hit = target.intersection;
+    if (hit && this.stepIndex === 0) {
+      createIntersectionNear(this.host, hit.a, hit.b, hit.pos);
+      this.reset();
+      return;
+    }
+    const obj =
+      target.object ?? (hit ? (hit.a === this.first ? hit.b : hit.a) : undefined);
     if (!obj) {
       this.host.setStatus('Cần chọn một đường/đường tròn/cung/đa giác');
       return;

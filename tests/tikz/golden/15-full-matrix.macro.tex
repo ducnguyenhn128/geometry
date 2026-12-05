@@ -34,15 +34,13 @@
 \tkzDefPoint(10,1){E}
 \tkzDefLine[tangent from=E](O,P)
 \tkzGetPoints{gdH6}{gdH7}
-\tkzDefLine[tangent from=E](O,P)
-\tkzGetPoints{gdH8}{gdH9}
 % --- Điểm S
 \tkzDefPoint(12,0){S}
 % --- Điểm N
 \tkzDefPoint(14,2){N}
 % --- Điểm F
 \tkzDefPoint(16,0){F}
-\tkzDefPoint(14,0){gdH10}
+\tkzDefPoint(14,0){gdH8}
 % --- Đoạn thẳng
 \tkzDrawSegment(A,B)
 % --- Đoạn thẳng
@@ -66,11 +64,11 @@
 % --- Đường tròn
 \tkzDrawCircle(O,P)
 % --- Tiếp tuyến
-\tkzDrawLine(E,gdH6)
+\tkzDrawLine(E,gdH7)
 % --- Tiếp tuyến
-\tkzDrawLine(E,gdH9)
+\tkzDrawLine(E,gdH6)
 % --- Cung tròn
-\tkzDrawArc(gdH10,F)(S)
+\tkzDrawArc(gdH8,F)(S)
 \tkzDrawPoints(A,B,C,H,M,O,P,W,E,S,N,F)
 \tkzLabelPoint[left](A){$A$}
 \tkzLabelPoint[left](B){$B$}

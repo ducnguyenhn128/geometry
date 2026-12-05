@@ -145,3 +145,26 @@ describe('circumcircleOf', () => {
     expect(circumcircleOf(v(0, 0), v(1, 0), v(2, 0))).toBeNull();
   });
 });
+
+describe('intersectPrimitives — tiếp tuyến × đường tròn (nghiệm kép)', () => {
+  it('đường tiếp xúc có sai số số học vẫn cho đúng 1 tiếp điểm', () => {
+    // Tiếp tuyến từ P(5,0) tới (O,3): tiếp điểm T = (9/5, 12/5); đường PT tính bằng float.
+    const T = v(9 / 5, 12 / 5);
+    const P = v(5, 0);
+    const pts = intersectPrimitives(
+      { kind: 'line', a: P, b: T },
+      { kind: 'circle', c: v(0, 0), r: 3 },
+    );
+    expect(pts).toHaveLength(1);
+    expect(pts[0].x).toBeCloseTo(T.x, 6);
+    expect(pts[0].y).toBeCloseTo(T.y, 6);
+  });
+
+  it('đường cách xa đường tròn vẫn không có giao điểm', () => {
+    const pts = intersectPrimitives(
+      { kind: 'line', a: v(-5, 3.01), b: v(5, 3.01) },
+      { kind: 'circle', c: v(0, 0), r: 3 },
+    );
+    expect(pts).toHaveLength(0);
+  });
+});

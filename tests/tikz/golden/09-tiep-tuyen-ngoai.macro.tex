@@ -11,14 +11,12 @@
 \tkzDefPoint(5,1){E}
 \tkzDefLine[tangent from=E](O,P)
 \tkzGetPoints{gdH1}{gdH2}
-\tkzDefLine[tangent from=E](O,P)
-\tkzGetPoints{gdH3}{gdH4}
 % --- Đường tròn
 \tkzDrawCircle(O,P)
 % --- Tiếp tuyến
-\tkzDrawLine(E,gdH1)
+\tkzDrawLine(E,gdH2)
 % --- Tiếp tuyến
-\tkzDrawLine(E,gdH4)
+\tkzDrawLine(E,gdH1)
 \tkzDrawPoints(O,P,E)
 \tkzLabelPoint[left](O){$O$}
 \tkzLabelPoint[below left](P){$P$}
